@@ -1,0 +1,8 @@
+@host = http://127.0.0.1:5180
+
+### Process health
+GET {{host}}/api/health
+Accept: application/json
+
+### API schema in Development
+GET {{host}}/openapi/v1.json

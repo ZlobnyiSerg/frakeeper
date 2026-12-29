@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../../src/Frakeeper.Domain/Frakeeper.Domain.csproj" />
+    <ProjectReference Include="../../src/Frakeeper.Application/Frakeeper.Application.csproj" />
+    <None Include="../../src/Frakeeper.*/*.csproj" Link="Projects/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

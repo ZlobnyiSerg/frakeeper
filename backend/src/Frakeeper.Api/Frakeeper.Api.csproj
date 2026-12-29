@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <ItemGroup>
+    <ProjectReference Include="../Frakeeper.Application/Frakeeper.Application.csproj" />
+    <ProjectReference Include="../Frakeeper.Infrastructure/Frakeeper.Infrastructure.csproj" />
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
+  </ItemGroup>
+  <Target Name="PublishSvelte" AfterTargets="ComputeFilesToPublish">
+    <Error Condition="!Exists('../../../frontend/dist/index.html')"
+           Text="Build the web client first with npm --prefix frontend run build." />
+    <ItemGroup>
+      <SvelteFiles Include="../../../frontend/dist/**/*" />
+      <ResolvedFileToPublish Include="@(SvelteFiles)">
+        <RelativePath>wwwroot/%(SvelteFiles.RecursiveDir)%(SvelteFiles.Filename)%(SvelteFiles.Extension)</RelativePath>
+        <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+      </ResolvedFileToPublish>
+    </ItemGroup>
+  </Target>
+</Project>

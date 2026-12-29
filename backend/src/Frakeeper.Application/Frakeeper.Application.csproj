@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../Frakeeper.Domain/Frakeeper.Domain.csproj" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,13 @@
+<Solution>
+  <Folder Name="/backend/" />
+  <Folder Name="/backend/src/">
+    <Project Path="backend/src/Frakeeper.Api/Frakeeper.Api.csproj" />
+    <Project Path="backend/src/Frakeeper.Application/Frakeeper.Application.csproj" />
+    <Project Path="backend/src/Frakeeper.Domain/Frakeeper.Domain.csproj" />
+    <Project Path="backend/src/Frakeeper.Infrastructure/Frakeeper.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/backend/tests/">
+    <Project Path="backend/tests/Frakeeper.IntegrationTests/Frakeeper.IntegrationTests.csproj" />
+    <Project Path="backend/tests/Frakeeper.UnitTests/Frakeeper.UnitTests.csproj" />
+  </Folder>
+</Solution>
