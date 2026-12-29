@@ -66,4 +66,6 @@ The domain, application and infrastructure projects establish dependency boundar
 
 The design documents are in Russian. Start with the [product brief](docs/PRD.md), [MVP acceptance criteria](docs/MVP.md) and [architecture](docs/ARCHITECTURE.md). The [implementation plan](docs/tasks/plan.md) links to the [task checklist](docs/tasks/todo.md).
 
+The [phase 0 comparison](bench/comparison.md) and [reuse decision](docs/decisions/001-reuse.md) describe the import and ranking experiments. Run `python bench/verify.py` with Python 3.11+ to check the published observations without any personal media. See the [fixture guide](testdata/README.md) for byte-level verification.
+
 See [AGENTS.md](AGENTS.md) for development conventions and [project skills](.agents/README.md) for upstream sources and licenses.

@@ -1,0 +1,208 @@
+{
+  "source": "pelli-cull",
+  "precision": "standard",
+  "keep": 1,
+  "threads": 4,
+  "projection": [
+    "fileName",
+    "hasRaw",
+    "hasJpeg",
+    "assessment.score",
+    "assessment.verdict",
+    "assessment.groupId",
+    "assessment.groupRank",
+    "assessment.reasons"
+  ],
+  "focus": [
+    {
+      "fileName": "CHART11.JPG",
+      "hasRaw": false,
+      "hasJpeg": true,
+      "assessment": {
+        "score": 91,
+        "verdict": "maybe",
+        "groupId": 1,
+        "groupRank": 2,
+        "reasons": [
+          "duplicate"
+        ]
+      }
+    },
+    {
+      "fileName": "CHART12.JPG",
+      "hasRaw": false,
+      "hasJpeg": true,
+      "assessment": {
+        "score": 92.8,
+        "verdict": "keep",
+        "groupId": 1,
+        "groupRank": 0,
+        "reasons": []
+      }
+    },
+    {
+      "fileName": "CHART13.JPG",
+      "hasRaw": false,
+      "hasJpeg": true,
+      "assessment": {
+        "score": 91.4,
+        "verdict": "reject",
+        "groupId": 1,
+        "groupRank": 1,
+        "reasons": [
+          "exactDuplicate"
+        ]
+      }
+    },
+    {
+      "fileName": "CHART21.JPG",
+      "hasRaw": false,
+      "hasJpeg": true,
+      "assessment": {
+        "score": 93.1,
+        "verdict": "reject",
+        "groupId": 2,
+        "groupRank": 1,
+        "reasons": [
+          "exactDuplicate"
+        ]
+      }
+    },
+    {
+      "fileName": "CHART22.JPG",
+      "hasRaw": false,
+      "hasJpeg": true,
+      "assessment": {
+        "score": 93.7,
+        "verdict": "keep",
+        "groupId": 2,
+        "groupRank": 0,
+        "reasons": []
+      }
+    },
+    {
+      "fileName": "CHART23.JPG",
+      "hasRaw": false,
+      "hasJpeg": true,
+      "assessment": {
+        "score": 90.1,
+        "verdict": "reject",
+        "groupId": 2,
+        "groupRank": 2,
+        "reasons": [
+          "exactDuplicate"
+        ]
+      }
+    },
+    {
+      "fileName": "CHART31.JPG",
+      "hasRaw": false,
+      "hasJpeg": true,
+      "assessment": {
+        "score": 90.9,
+        "verdict": "keep",
+        "groupId": 3,
+        "groupRank": 0,
+        "reasons": []
+      }
+    },
+    {
+      "fileName": "CHART32.JPG",
+      "hasRaw": false,
+      "hasJpeg": true,
+      "assessment": {
+        "score": 88.9,
+        "verdict": "reject",
+        "groupId": 3,
+        "groupRank": 2,
+        "reasons": [
+          "exactDuplicate"
+        ]
+      }
+    },
+    {
+      "fileName": "CHART33.JPG",
+      "hasRaw": false,
+      "hasJpeg": true,
+      "assessment": {
+        "score": 90.8,
+        "verdict": "reject",
+        "groupId": 3,
+        "groupRank": 1,
+        "reasons": [
+          "exactDuplicate"
+        ]
+      }
+    }
+  ],
+  "variant": [
+    {
+      "fileName": "MONO.JPG",
+      "hasRaw": false,
+      "hasJpeg": true,
+      "assessment": {
+        "score": 88,
+        "verdict": "maybe",
+        "groupId": 1,
+        "groupRank": 3,
+        "reasons": [
+          "duplicate"
+        ]
+      }
+    },
+    {
+      "fileName": "ORIGINAL.JPG",
+      "hasRaw": false,
+      "hasJpeg": true,
+      "assessment": {
+        "score": 90.2,
+        "verdict": "keep",
+        "groupId": 1,
+        "groupRank": 0,
+        "reasons": []
+      }
+    },
+    {
+      "fileName": "REPEAT.JPG",
+      "hasRaw": false,
+      "hasJpeg": true,
+      "assessment": {
+        "score": 90.2,
+        "verdict": "reject",
+        "groupId": 1,
+        "groupRank": 1,
+        "reasons": [
+          "exactDuplicate"
+        ]
+      }
+    },
+    {
+      "fileName": "SMALL.JPG",
+      "hasRaw": false,
+      "hasJpeg": true,
+      "assessment": {
+        "score": 89.3,
+        "verdict": "reject",
+        "groupId": 1,
+        "groupRank": 2,
+        "reasons": [
+          "exactDuplicate"
+        ]
+      }
+    }
+  ],
+  "card": [
+    {
+      "fileName": "PAIR.ARW",
+      "hasRaw": true,
+      "hasJpeg": true,
+      "assessment": {
+        "score": 89.6,
+        "verdict": "keep",
+        "groupId": null,
+        "groupRank": 0,
+        "reasons": []
+      }
+    }
+  ]
+}

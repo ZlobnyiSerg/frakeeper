@@ -1,0 +1,231 @@
+{
+  "schema": 1,
+  "controls": [
+    {
+      "name": "card/PAIR.ARW",
+      "sha256": "250784580ea527442c09004417bb0eead484f2bf3ee8f9121a776ac65bb50d0f",
+      "bytes": 25639680
+    },
+    {
+      "name": "card/PAIR.JPG",
+      "sha256": "ae4feba04bbcd3f464409ccc8879571cd90c0bbf146e832d2a996e105f9e27ba",
+      "bytes": 1150299
+    },
+    {
+      "name": "card/PAIR.XMP",
+      "sha256": "6bd9fcf2beae2c6c820bddaecc5fd289e480a02e62ccea74b9971048e2b70514",
+      "bytes": 214
+    },
+    {
+      "name": "edge/BRACKET1.JPG",
+      "sha256": "b058aba7662fafe722bbc87cb0ddb2f873e190ed1fc633a0bb4a4c7c722690d6",
+      "bytes": 360843
+    },
+    {
+      "name": "edge/BRACKET2.JPG",
+      "sha256": "9642118ebc78fd0400975e73a0a372c495456ccfbb266ede912bc1e65a919ed1",
+      "bytes": 457678
+    },
+    {
+      "name": "edge/BRACKET3.JPG",
+      "sha256": "a4678d92e5c5c7a429cb23ab0b2548b314f639275498ed85f6daa5d2ea496ea4",
+      "bytes": 462723
+    },
+    {
+      "name": "edge/NODATE.JPG",
+      "sha256": "77e259c22dcf846e5f4272baadbc29fd6ac0edbf189f5ced47cf6d3f1687bc7f",
+      "bytes": 430858
+    },
+    {
+      "name": "edge/one/SAME.JPG",
+      "sha256": "b912484e9600af40859a9564007b88b0e679a7e7913d4c0885208e5da73089ed",
+      "bytes": 512429
+    },
+    {
+      "name": "edge/two/SAME.JPG",
+      "sha256": "4360213ae5cee18205026dc208e7dbdcf1ba874b30723320981f504f53874404",
+      "bytes": 488709
+    },
+    {
+      "name": "first/PAIR.JPG",
+      "sha256": "ae4feba04bbcd3f464409ccc8879571cd90c0bbf146e832d2a996e105f9e27ba",
+      "bytes": 1150299
+    },
+    {
+      "name": "focus/CHART11.JPG",
+      "sha256": "bba96a2a961806c89e24d4572777b980013832b8bc520bb307e64593ec51882c",
+      "bytes": 283532
+    },
+    {
+      "name": "focus/CHART12.JPG",
+      "sha256": "d68d97d50e3238480c5ee50c0f7e9d27e2a67b2df0a0e20f89ca9ebae30d0609",
+      "bytes": 501859
+    },
+    {
+      "name": "focus/CHART13.JPG",
+      "sha256": "38ae6d19c3ac44fd29ba04f2a0057c54b02bb66e58ad917523e0d3c6c000c8a2",
+      "bytes": 320648
+    },
+    {
+      "name": "focus/CHART21.JPG",
+      "sha256": "3454ae639f9bd0c7f7406bbc9dd0822ff2b8c2783cd9ee9184c8f4a423f249a8",
+      "bytes": 502654
+    },
+    {
+      "name": "focus/CHART22.JPG",
+      "sha256": "991defbb89ff258f7575acce3c301aa3cb2fb6c04f72acfb6ffb2f9a00791fed",
+      "bytes": 319046
+    },
+    {
+      "name": "focus/CHART23.JPG",
+      "sha256": "eb697183fac19880a7c83037270605616b3a57a1d2554d030e769c2058d5ea6c",
+      "bytes": 283441
+    },
+    {
+      "name": "focus/CHART31.JPG",
+      "sha256": "f787474688e7c59966537c9331bb918fa2de9d163d464608e65a3fb298f1d946",
+      "bytes": 312800
+    },
+    {
+      "name": "focus/CHART32.JPG",
+      "sha256": "80a5f65a48b58f5413255d36194e8a9394fa757f6a2ce4955b140501ac1e9736",
+      "bytes": 276844
+    },
+    {
+      "name": "focus/CHART33.JPG",
+      "sha256": "c1232095a3f17a4938c9238740d7606ea8445dcf35a3714ea36499acdd9681f4",
+      "bytes": 488670
+    },
+    {
+      "name": "variant/MONO.JPG",
+      "sha256": "8e5b2646937dbc48cef93d22f5a43ea8106ef57c4f3234996c291b8ac0e66504",
+      "bytes": 356646
+    },
+    {
+      "name": "variant/ORIGINAL.JPG",
+      "sha256": "9d8c8539a8fd1ff06e0e755f8a11420c1e0c175e89ab51934824568dd7b687e2",
+      "bytes": 494688
+    },
+    {
+      "name": "variant/REPEAT.JPG",
+      "sha256": "9d8c8539a8fd1ff06e0e755f8a11420c1e0c175e89ab51934824568dd7b687e2",
+      "bytes": 494688
+    },
+    {
+      "name": "variant/SMALL.JPG",
+      "sha256": "c9acea84ca70a600efd5e017e71f4e84327ef1b4a13ffd9ee7850903ca4825d1",
+      "bytes": 84466
+    }
+  ],
+  "reference": [
+    {
+      "group": [
+        "CHART11.JPG",
+        "CHART12.JPG",
+        "CHART13.JPG"
+      ],
+      "acceptable": [
+        "CHART12.JPG"
+      ]
+    },
+    {
+      "group": [
+        "CHART21.JPG",
+        "CHART22.JPG",
+        "CHART23.JPG"
+      ],
+      "acceptable": [
+        "CHART21.JPG"
+      ]
+    },
+    {
+      "group": [
+        "CHART31.JPG",
+        "CHART32.JPG",
+        "CHART33.JPG"
+      ],
+      "acceptable": [
+        "CHART33.JPG"
+      ]
+    }
+  ],
+  "cases": {
+    "A02": {
+      "input": [
+        "first",
+        "card",
+        "card"
+      ],
+      "expected": {
+        "raw": 1,
+        "jpeg": 1,
+        "xmp": 1,
+        "captures": 1
+      },
+      "reverse": [
+        "card",
+        "first"
+      ]
+    },
+    "A08": {
+      "input": [
+        "variant"
+      ],
+      "expected": {
+        "files": 3,
+        "exact_repeats": 1,
+        "manual_links": true
+      }
+    },
+    "edge": {
+      "same_name_distinct": 2,
+      "bracket": 3,
+      "undated": 1
+    },
+    "sequences": {
+      "LADDER": {
+        "protect": 3,
+        "compensationEv": [
+          0,
+          -1,
+          1
+        ]
+      },
+      "FLAT": {
+        "bracket": false
+      }
+    }
+  },
+  "sequences": [
+    {
+      "name": "LADDER1.JPG",
+      "sha256": "07196a7611b3460ff3cadea54d9113dfa8b642c4cb14b3f9d381f9b259d90ebd",
+      "ev": 0
+    },
+    {
+      "name": "LADDER2.JPG",
+      "sha256": "34c94f582997c51c7db92802f64c9143ebb968d13fedf842c9ae3308e050a129",
+      "ev": -1
+    },
+    {
+      "name": "LADDER3.JPG",
+      "sha256": "d0b3cafb26acff42f8507aaedb1eec9760e32d41f9591716f01698ccae8f442e",
+      "ev": 1
+    },
+    {
+      "name": "FLAT1.JPG",
+      "sha256": "513652a09c9a63f5e71cd91c8f4e47f60a31e723a2562c839607f0dcd042997d",
+      "ev": 0
+    },
+    {
+      "name": "FLAT2.JPG",
+      "sha256": "d506588b095af3089910c5674ac9c751c4adbcdbaa267cc5a255ca52d2370565",
+      "ev": 0
+    },
+    {
+      "name": "FLAT3.JPG",
+      "sha256": "1677cbc1a3c27e9944fa385d6b360cb1ad6ba89c4ff604bfc9f4786e47b69ad7",
+      "ev": 0
+    }
+  ]
+}
