@@ -1,0 +1,34 @@
+name: frakeeper
+services:
+  archive:
+    build:
+      context: ..
+      dockerfile: Containerfile
+      args:
+        NUGET_SOURCE: ${FRAKEEPER_NUGET_SOURCE:-https://api.nuget.org/v3/index.json}
+    image: localhost/frakeeper:local
+    ports:
+      - "127.0.0.1:${FRAKEEPER_PORT:-5180}:8080"
+    volumes:
+      - state:/state
+      - cache:/cache
+      - library:/library
+      - type: bind
+        source: ${FRAKEEPER_INBOX:-./sources/ftp}
+        target: /sources/ftp
+        read_only: true
+      - type: bind
+        source: ${FRAKEEPER_CARD:-./sources/card}
+        target: /sources/card
+        read_only: true
+    read_only: true
+    tmpfs:
+      - /tmp:size=256m,mode=1777
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    stop_grace_period: 30s
+volumes:
+  state:
+  cache:
+  library:
