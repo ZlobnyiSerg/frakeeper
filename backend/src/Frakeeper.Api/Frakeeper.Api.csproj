@@ -3,6 +3,7 @@
     <ProjectReference Include="../Frakeeper.Application/Frakeeper.Application.csproj" />
     <ProjectReference Include="../Frakeeper.Infrastructure/Frakeeper.Infrastructure.csproj" />
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" PrivateAssets="all" />
   </ItemGroup>
   <Target Name="PublishSvelte" AfterTargets="ComputeFilesToPublish">
     <Error Condition="!Exists('../../../frontend/dist/index.html')"
