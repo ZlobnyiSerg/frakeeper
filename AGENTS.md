@@ -1,6 +1,6 @@
 # Frakeeper contributor guide
 
-Frakeeper is a self-hosted photo manager. The repository currently contains a .NET 10 and Svelte 5 scaffold. Check [the task list](docs/tasks/todo.md) before assuming a product feature exists. Keep [the plan](docs/tasks/plan.md), [MVP acceptance criteria](docs/MVP.md) and [architecture](docs/ARCHITECTURE.md) consistent with changes.
+Frakeeper is a self-hosted photo manager. The .NET 10 and Svelte 5 prototype covers import, local review, recovery and private albums. Check [the task list](docs/tasks/todo.md) and [verification matrix](docs/verification.md) for the limits of tested support. Keep [the plan](docs/tasks/plan.md), [MVP acceptance criteria](docs/MVP.md) and [architecture](docs/ARCHITECTURE.md) consistent with changes.
 
 ## Working in this repository
 
