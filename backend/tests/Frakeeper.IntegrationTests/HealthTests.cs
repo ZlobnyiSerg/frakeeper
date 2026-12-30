@@ -1,11 +1,10 @@
 using System.Net;
 using System.Text.Json;
-using Microsoft.AspNetCore.Mvc.Testing;
 
 namespace Frakeeper.IntegrationTests;
 
-public sealed class HealthTests(WebApplicationFactory<Program> factory)
-    : IClassFixture<WebApplicationFactory<Program>>
+public sealed class HealthTests(LibraryHost factory)
+    : IClassFixture<LibraryHost>
 {
     [Fact]
     public async Task Health_reports_availability()

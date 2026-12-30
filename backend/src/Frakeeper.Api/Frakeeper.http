@@ -1,8 +1,161 @@
 @host = http://127.0.0.1:5180
+@source = ftp
+@capture = 1
+@albumId = 1
+@asset = 1
+@batch = 1
+@relation = 1
+@group = 1
 
-### Process health
+### Health without archive access
 GET {{host}}/api/health
-Accept: application/json
 
 ### API schema in Development
 GET {{host}}/openapi/v1.json
+
+### Ask for an anonymous token. Keep the cookie jar enabled.
+# @name visitor
+GET {{host}}/api/session
+
+### Supply FRAKEEPER_TEST_PASSWORD in the client process, never in this file.
+# @name login
+POST {{host}}/api/session
+X-CSRF-Token: {{visitor.response.body.$.csrfToken}}
+Content-Type: application/json
+
+{"password":"{{$processEnv FRAKEEPER_TEST_PASSWORD}}"}
+
+### Use a source ID from this list, e.g. inbox for a native default installation
+GET {{host}}/api/sources
+
+### Browse direct subfolders
+GET {{host}}/api/sources/{{source}}/folders?path=
+
+### Disable the folder watch in a test instance
+PUT {{host}}/api/sources/{{source}}/watch
+X-CSRF-Token: {{login.response.body.$.csrfToken}}
+Content-Type: application/json
+
+{"enabled":false,"mode":"Copy"}
+
+### Plan without copying
+# @name plan
+POST {{host}}/api/imports/preview
+X-CSRF-Token: {{login.response.body.$.csrfToken}}
+Content-Type: application/json
+
+{"sourceId":"{{source}}","path":"","mode":"Copy"}
+
+### Confirm the preview in a disposable test library. Use a fresh UUID for each new plan.
+POST {{host}}/api/imports
+X-CSRF-Token: {{login.response.body.$.csrfToken}}
+Content-Type: application/json
+
+{"token":"{{plan.response.body.$.token}}","requestId":"b27deec6-1c49-4a0f-87fa-196eb3829b33"}
+
+### Recent batches
+GET {{host}}/api/imports
+
+### One batch
+GET {{host}}/api/imports/{{batch}}
+
+### Retry only failed items. Returns 409 for a successful import.
+POST {{host}}/api/imports/{{batch}}/retry
+X-CSRF-Token: {{login.response.body.$.csrfToken}}
+
+### Timeline. Use the returned next cursor as after.
+GET {{host}}/api/captures?limit=30
+
+### One shot
+# @name shot
+GET {{host}}/api/captures/{{capture}}
+
+### Real thumbnail
+GET {{host}}/api/media/{{asset}}/preview
+
+### Range of an original
+GET {{host}}/api/media/{{asset}}/original
+Range: bytes=0-2047
+
+### Rate the shot
+PUT {{host}}/api/captures/{{capture}}/decision
+X-CSRF-Token: {{login.response.body.$.csrfToken}}
+Content-Type: application/json
+
+{"version":{{shot.response.body.$.capture.version}},"stars":4,"verdict":"Pick","tags":["travel"]}
+
+### Undo
+POST {{host}}/api/captures/{{capture}}/undo
+X-CSRF-Token: {{login.response.body.$.csrfToken}}
+
+### Regenerate the technical assessment
+POST {{host}}/api/captures/{{capture}}/reanalyze
+X-CSRF-Token: {{login.response.body.$.csrfToken}}
+
+### Confirm a candidate from the shot's variants
+PUT {{host}}/api/variants/{{relation}}
+X-CSRF-Token: {{login.response.body.$.csrfToken}}
+Content-Type: application/json
+
+{"state":"Confirmed"}
+
+### Combine two shots
+POST {{host}}/api/groups
+X-CSRF-Token: {{login.response.body.$.csrfToken}}
+Content-Type: application/json
+
+{"ids":[1,2]}
+
+### Split a group by ID
+DELETE {{host}}/api/groups/{{group}}
+X-CSRF-Token: {{login.response.body.$.csrfToken}}
+
+### List albums
+GET {{host}}/api/albums
+
+### Create a disposable album
+# @name created
+POST {{host}}/api/albums
+X-CSRF-Token: {{login.response.body.$.csrfToken}}
+Content-Type: application/json
+
+{"name":"Sample album"}
+
+### Read the private album
+GET {{host}}/api/albums/{{albumId}}
+
+### Replace the ordered placement list for the new album
+PUT {{host}}/api/albums/{{created.response.body.$.album.id}}
+X-CSRF-Token: {{login.response.body.$.csrfToken}}
+Content-Type: application/json
+
+{"name":"Sample album","version":1,"coverId":1,"items":[{"captureId":1,"assetId":null}]}
+
+### Delete only that test album
+DELETE {{host}}/api/albums/{{created.response.body.$.album.id}}
+X-CSRF-Token: {{login.response.body.$.csrfToken}}
+
+### Activity, storage and camera statistics
+GET {{host}}/api/stats
+
+### Grouping preference
+GET {{host}}/api/settings
+
+### Set maximum interval
+PUT {{host}}/api/settings
+X-CSRF-Token: {{login.response.body.$.csrfToken}}
+Content-Type: application/json
+
+{"burstGapSeconds":2}
+
+### Verify or fill missing copies on a configured backup volume
+POST {{host}}/api/storage/verify
+X-CSRF-Token: {{login.response.body.$.csrfToken}}
+
+### Save a consistent SQLite snapshot
+POST {{host}}/api/storage/snapshot
+X-CSRF-Token: {{login.response.body.$.csrfToken}}
+
+### End the session
+DELETE {{host}}/api/session
+X-CSRF-Token: {{login.response.body.$.csrfToken}}
