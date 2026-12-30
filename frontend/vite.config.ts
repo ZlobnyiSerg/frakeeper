@@ -5,6 +5,7 @@ const api = 'http://127.0.0.1:5180'
 
 export default defineConfig({
   plugins: [svelte()],
+  build: { license: { fileName: 'third-party-notices.txt' } },
   server: {
     host: '127.0.0.1',
     port: 5173,
