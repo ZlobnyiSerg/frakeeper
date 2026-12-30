@@ -41,3 +41,16 @@ Thumbs.db
 *.ARW
 *.mp4
 *.MP4
+*.jpg
+*.JPG
+*.jpeg
+*.JPEG
+*.xmp
+*.XMP
+*.heic
+*.HEIC
+**/owner-password.txt
+**/private-manifest.json
+**/Frakeeper.local.json
+**/__pycache__/
+**/playwright-report/
