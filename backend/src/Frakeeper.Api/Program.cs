@@ -22,6 +22,8 @@ builder.Services.AddSignalR();
 builder.Services.AddSingleton<IProgressPublisher, ProgressPublisher>();
 
 builder.Logging.AddFilter("Microsoft.EntityFrameworkCore.Database.Command", LogLevel.Warning);
+// Guest URLs are bearer credentials. Do not write request paths to the default access log.
+builder.Logging.AddFilter("Microsoft.AspNetCore.Hosting.Diagnostics", LogLevel.Warning);
 var app = builder.Build();
 var catalogue = app.Services.GetRequiredService<ICatalogueRuntime>();
 await catalogue.InitializeAsync(app.Lifetime.ApplicationStopping);
@@ -42,6 +44,7 @@ app.MapStorage();
 app.MapMedia();
 app.MapCaptures();
 app.MapAlbums();
+app.MapSharing();
 app.MapOverview();
 app.MapHub<ProgressHub>("/hubs/progress", options => options.CloseOnAuthenticationExpiration = true)
     .RequireAuthorization();
@@ -49,6 +52,9 @@ if (Directory.Exists(app.Environment.WebRootPath))
 {
     app.UseDefaultFiles();
     app.UseStaticFiles();
+    app.MapGet("/a/{shareId:guid}", () =>
+        TypedResults.PhysicalFile(Path.Combine(app.Environment.WebRootPath, "index.html"), "text/html; charset=utf-8"))
+        .ExcludeFromDescription();
 }
 
 app.Run();

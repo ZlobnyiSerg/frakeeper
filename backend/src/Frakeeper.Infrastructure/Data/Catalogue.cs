@@ -18,6 +18,7 @@ public sealed class ImportBatch
     public long Created { get; set; }
     public bool Automatic { get; set; }
     public bool BackupRequired { get; set; }
+    public string? ObjectStoreId { get; set; }
     public BatchState State { get; set; }
     public int Total { get; set; }
     public int Done { get; set; }
@@ -93,8 +94,9 @@ public sealed class FileLocation
     public long Id { get; set; }
     public long FileId { get; set; }
     public required StoredFile File { get; set; }
-    // A null source represents the managed archive. External volume paths are always relative.
+    // Managed locations have no SourceId. Only S3 locations carry a store identity.
     public string? SourceId { get; set; }
+    public string? ObjectStoreId { get; set; }
     public required string Path { get; set; }
     public required string Key { get; set; }
     public long Modified { get; set; }

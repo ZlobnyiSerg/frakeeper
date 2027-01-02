@@ -4,7 +4,8 @@ using System.Text.RegularExpressions;
 
 namespace Frakeeper.Domain.Layout;
 
-public enum MediaKind { Jpeg, Raw, Xmp, Video }
+// Values are persisted as integers in the catalogue. Append new formats.
+public enum MediaKind { Jpeg, Raw, Xmp, Video, Heif }
 public enum ImportMode { Copy, Index, Move }
 public enum PlanAction { New, Duplicate, Rename, Skip }
 
@@ -44,6 +45,7 @@ public static class ArchiveLayout
     public static MediaKind? Identify(string name) => Extension(name).ToUpperInvariant() switch
     {
         "JPG" or "JPEG" => MediaKind.Jpeg,
+        "HIF" or "HEIF" or "HEIC" => MediaKind.Heif,
         "ARW" => MediaKind.Raw,
         "MP4" => MediaKind.Video,
         "XMP" => MediaKind.Xmp,
@@ -65,7 +67,7 @@ public static class ArchiveLayout
     public static string Family(string name)
     {
         var stem = Stem(name);
-        return Identify(name) == MediaKind.Xmp && Identify(stem) is MediaKind.Jpeg or MediaKind.Raw
+        return Identify(name) == MediaKind.Xmp && Identify(stem) is MediaKind.Jpeg or MediaKind.Heif or MediaKind.Raw
             ? Stem(stem) : stem;
     }
 

@@ -16,7 +16,7 @@ internal static class MediaEndpoints
             .WithDescription("An evicted thumbnail is queued for regeneration. No private path is needed.")
             .Produces(200, contentType: "image/jpeg").ProducesProblem(404);
         media.MapGet("/{id:long}/original", Original).WithName("GetOriginal")
-            .WithSummary("Open a verified original").WithDescription("Stream JPEG and video, or download a RAW or XMP. Ranges are supported.")
+            .WithSummary("Open a verified original").WithDescription("Stream JPEG and video, or download HEIF, RAW or XMP. Ranges are supported.")
             .Produces(200, null, "application/octet-stream", "video/mp4", "image/jpeg")
             .Produces(206).ProducesProblem(404).ProducesProblem(409);
     }

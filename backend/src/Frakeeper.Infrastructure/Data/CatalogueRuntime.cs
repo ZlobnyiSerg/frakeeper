@@ -35,6 +35,12 @@ internal sealed class CatalogueRuntime(StorageLayout storage, IDbContextFactory<
                 await db.Database.MigrateAsync(ct);
             }
             await db.Database.ExecuteSqlRawAsync("PRAGMA journal_mode=WAL;", ct);
+            if (installed.Length == 0)
+            {
+                foreach (var source in storage.Options.Sources.Where(s => s.WatchOnFirstRun))
+                    db.Watches.Add(new WatchPolicy { SourceId = source.Id, Enabled = true, Mode = Domain.Layout.ImportMode.Copy });
+                await db.SaveChangesAsync(ct);
+            }
             if (!await db.Settings.AsNoTracking().AnyAsync(x => x.Id == 1, ct))
                 throw new LibraryError("invalidSchema");
             // We hold the process lock. No earlier owner can still be writing this library.

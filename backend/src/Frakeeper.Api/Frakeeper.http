@@ -6,6 +6,7 @@
 @batch = 1
 @relation = 1
 @group = 1
+@shareId = 00000000-0000-0000-0000-000000000000
 
 ### Health without archive access
 GET {{host}}/api/health
@@ -73,6 +74,9 @@ GET {{host}}/api/captures/{{capture}}
 ### Real thumbnail
 GET {{host}}/api/media/{{asset}}/preview
 
+### Download a complete HEIF, RAW or XMP original by asset ID
+GET {{host}}/api/media/{{asset}}/original
+
 ### Range of an original
 GET {{host}}/api/media/{{asset}}/original
 Range: bytes=0-2047
@@ -130,6 +134,43 @@ X-CSRF-Token: {{login.response.body.$.csrfToken}}
 Content-Type: application/json
 
 {"name":"Sample album","version":1,"coverId":1,"items":[{"captureId":1,"assetId":null}]}
+
+### Inspect guest access. Use only a disposable album for the following requests.
+# @name access
+GET {{host}}/api/albums/{{created.response.body.$.album.id}}/share
+
+### Create or rotate a guest link. Use "Link" without password for URL-only access.
+# @name shared
+PUT {{host}}/api/albums/{{created.response.body.$.album.id}}/share
+X-CSRF-Token: {{login.response.body.$.csrfToken}}
+Content-Type: application/json
+
+{"version":{{access.response.body.$.version}},"mode":"Password","password":"{{$processEnv FRAKEEPER_GUEST_PASSWORD}}","includeVideos":false}
+
+### Set shareId to the GUID in the returned URL. Use a separate cookie jar for guest requests.
+# @name guest
+GET {{host}}/api/shared/{{shareId}}
+
+### Unlock a protected album. Repeat the GET to load its slides.
+POST {{host}}/api/shared/{{shareId}}/unlock
+X-CSRF-Token: {{guest.response.body.$.csrfToken}}
+Content-Type: application/json
+
+{"password":"{{$processEnv FRAKEEPER_GUEST_PASSWORD}}"}
+
+### Guest photo or poster by zero-based position
+GET {{host}}/api/shared/{{shareId}}/0/preview
+
+### Available only for an explicitly shared video, otherwise 404
+GET {{host}}/api/shared/{{shareId}}/0/video
+Range: bytes=0-2047
+
+### Revoke the URL and all guest tickets. Switch back to the owner cookie jar.
+PUT {{host}}/api/albums/{{created.response.body.$.album.id}}/share
+X-CSRF-Token: {{login.response.body.$.csrfToken}}
+Content-Type: application/json
+
+{"version":{{shared.response.body.$.version}},"mode":"Private"}
 
 ### Delete only that test album
 DELETE {{host}}/api/albums/{{created.response.body.$.album.id}}

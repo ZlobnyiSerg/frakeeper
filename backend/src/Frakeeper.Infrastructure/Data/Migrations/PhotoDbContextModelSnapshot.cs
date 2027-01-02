@@ -30,6 +30,15 @@ namespace Frakeeper.Infrastructure.Data.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT");
 
+                    b.Property<Guid?>("ShareId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("SharePasswordHash")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("ShareVideos")
+                        .HasColumnType("INTEGER");
+
                     b.Property<long>("Version")
                         .IsConcurrencyToken()
                         .HasColumnType("INTEGER");
@@ -37,6 +46,9 @@ namespace Frakeeper.Infrastructure.Data.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("CoverId");
+
+                    b.HasIndex("ShareId")
+                        .IsUnique();
 
                     b.ToTable("Albums");
                 });
@@ -256,6 +268,9 @@ namespace Frakeeper.Infrastructure.Data.Migrations
                     b.Property<long>("Modified")
                         .HasColumnType("INTEGER");
 
+                    b.Property<string>("ObjectStoreId")
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("Path")
                         .IsRequired()
                         .HasColumnType("TEXT");
@@ -312,6 +327,9 @@ namespace Frakeeper.Infrastructure.Data.Migrations
 
                     b.Property<int>("Mode")
                         .HasColumnType("INTEGER");
+
+                    b.Property<string>("ObjectStoreId")
+                        .HasColumnType("TEXT");
 
                     b.Property<Guid>("PlanId")
                         .HasColumnType("TEXT");

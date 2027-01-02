@@ -12,6 +12,23 @@ namespace Frakeeper.IntegrationTests;
 public sealed class IntakeTests
 {
     [Fact]
+    public async Task Camera_video_thumbnails_are_not_imported_as_stills()
+    {
+        await using var host = new LibraryHost();
+        await using var app = host.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
+            services.Replace(ServiceDescriptor.Singleton<IMediaReader>(new FixedReader()))));
+        var thumbnails = Directory.CreateDirectory(Path.Combine(host.Card, "PRIVATE", "M4ROOT", "THMBNL"));
+        var ordinary = Directory.CreateDirectory(Path.Combine(host.Card, "THMBNL"));
+        TestFiles.Write(thumbnails.FullName, "C0001T01.JPG", [1, 2]);
+        TestFiles.Write(ordinary.FullName, "C0001T01.JPG", [3, 4]);
+        using var owner = await host.SignInOn(app);
+        var result = await owner.Import("card");
+        Assert.Equal(1, result.GetProperty("added").GetInt32());
+        Assert.Equal("cameraThumbnail", result.GetProperty("issues")[0].GetProperty("code").GetString());
+        Assert.Equal(2, Controls.Digests(host.Card).Length);
+    }
+
+    [Fact]
     public async Task Private_routes_reject_anonymous_invalid_and_unsafe_requests()
     {
         await using var host = new LibraryHost();

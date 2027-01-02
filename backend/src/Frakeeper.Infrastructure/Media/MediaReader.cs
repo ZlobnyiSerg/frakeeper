@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
@@ -43,6 +44,15 @@ public sealed class MediaReader(StorageLayout storage) : IMediaReader
             if (!bytes.AsSpan(4, 4).SequenceEqual("ftyp"u8)) throw new LibraryError("invalidMedia");
             return await VideoAsync(path, ct);
         }
+        if (kind == MediaKind.Heif)
+        {
+            await CheckHeifAsync(input, bytes, ct);
+            try { return await SupplementAsync(path, new MediaFacts(), ct); }
+            catch (Exception ex) when (ex is LibraryError or JsonException)
+            {
+                return new(Issue: "metadataUnavailable");
+            }
+        }
 
         if (kind == MediaKind.Jpeg)
         {
@@ -72,6 +82,40 @@ public sealed class MediaReader(StorageLayout storage) : IMediaReader
         }
         if (kind == MediaKind.Jpeg && facts.Width is null) throw new LibraryError("invalidMedia");
         return facts;
+    }
+
+    // Both MP4 and HEIF start with ftyp. Require a still-image brand and complete top-level
+    // boxes, including the image data. ExifTool can read EXIF from an unfinished upload.
+    private static async Task CheckHeifAsync(Stream input, byte[] start, CancellationToken ct)
+    {
+        if (!start.AsSpan(4, 4).SequenceEqual("ftyp"u8) ||
+            !(start.AsSpan(8, 4).SequenceEqual("heic"u8) || start.AsSpan(8, 4).SequenceEqual("heix"u8)))
+            throw new LibraryError("invalidMedia");
+        long offset = BinaryPrimitives.ReadUInt32BigEndian(start);
+        if (offset < 16) throw new LibraryError("invalidMedia");
+        var header = new byte[16];
+        var metadata = false;
+        var data = false;
+        for (var boxes = 0; offset < input.Length; boxes++)
+        {
+            if (boxes >= 1024) throw new LibraryError("mediaLimit");
+            input.Position = offset;
+            if (await input.ReadAtLeastAsync(header, 8, false, ct) < 8) throw new LibraryError("unstable");
+            ulong size = BinaryPrimitives.ReadUInt32BigEndian(header);
+            if (size == 1)
+            {
+                input.Position = offset + 8;
+                await input.ReadExactlyAsync(header.AsMemory(8), ct);
+                size = BinaryPrimitives.ReadUInt64BigEndian(header.AsSpan(8));
+                if (size < 16) throw new LibraryError("invalidMedia");
+            }
+            if (size < 8) throw new LibraryError("invalidMedia");
+            if (size > (ulong)(input.Length - offset)) throw new LibraryError("unstable");
+            metadata |= size > 12 && header.AsSpan(4, 4).SequenceEqual("meta"u8);
+            data |= size > 8 && header.AsSpan(4, 4).SequenceEqual("mdat"u8);
+            offset += (long)size;
+        }
+        if (!metadata || !data) throw new LibraryError("unstable");
     }
 
     private static MediaFacts Extract(Stream stream)

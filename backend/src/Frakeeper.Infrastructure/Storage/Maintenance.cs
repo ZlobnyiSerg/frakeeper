@@ -55,12 +55,12 @@ internal sealed class Maintenance(IDbContextFactory<PhotoDbContext> factory, IRe
                 for (; ; )
                 {
                     var items = await db.Locations.Where(l => l.SourceId == null && l.Id > after)
-                        .OrderBy(l => l.Id).Select(l => new { l.Id, l.FileId, l.Path, l.File.Hash, l.File.Bytes })
+                        .OrderBy(l => l.Id).Select(l => new { l.Id, l.FileId, l.Path, l.ObjectStoreId, l.File.Hash, l.File.Bytes })
                         .Take(100).ToListAsync(ct);
                     if (items.Count == 0) break;
                     foreach (var item in items)
                     {
-                        var status = await replicas.EnsureAsync(item.FileId, item.Path, item.Hash, item.Bytes, true, ct);
+                        var status = await replicas.EnsureAsync(item.FileId, item.Path, item.ObjectStoreId, item.Hash, item.Bytes, ct);
                         if (status != ReplicaState.Verified)
                             state.BackupIssue = status == ReplicaState.Offline ? "backupOffline" : "damaged";
                     }

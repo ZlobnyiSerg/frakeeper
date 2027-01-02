@@ -11,7 +11,7 @@ export interface Session {
 // GET /session -> Session, POST /session {password} -> Session, DELETE /session -> 204.
 
 export type ImportMode = 'Copy' | 'Index' | 'Move'
-export type MediaKind = 'Jpeg' | 'Raw' | 'Xmp' | 'Video'
+export type MediaKind = 'Jpeg' | 'Raw' | 'Xmp' | 'Video' | 'Heif'
 export type Verdict = 'Highlight' | 'Pick' | 'Review' | 'Alternative' | 'Reject'
 export type Replica = 'None' | 'Pending' | 'Verified' | 'Missing' | 'Offline' | 'Damaged'
 export type BatchState = 'Queued' | 'Running' | 'Completed' | 'Failed'
@@ -25,6 +25,7 @@ export interface Source {
   watching: boolean
   mode: ImportMode
   allowMove: boolean
+  copyToS3?: boolean
   lastScanAt: string | null
   issue: string | null
 }
@@ -166,6 +167,28 @@ export interface Album {
   count: number
   coverId: number | null
   coverAssetId: number | null
+  shared?: boolean
+  passwordProtected?: boolean
+}
+
+export type ShareMode = 'Private' | 'Link' | 'Password'
+export interface AlbumShare {
+  version: number
+  url: string | null
+  passwordProtected: boolean
+  includeVideos: boolean
+}
+export interface GalleryItem {
+  position: number
+  video: boolean
+  canPlay: boolean
+}
+export interface Gallery {
+  locked: boolean
+  name: string | null
+  cover: number | null
+  items: GalleryItem[]
+  csrfToken: string | null
 }
 export interface AlbumDetail {
   album: Album

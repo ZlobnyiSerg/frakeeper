@@ -9,7 +9,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Frakeeper.Infrastructure.Import;
 
-internal sealed class Imports(IDbContextFactory<PhotoDbContext> factory, IPlanRegistry registry, StorageLayout storage,
+internal sealed class Imports(IDbContextFactory<PhotoDbContext> factory, IPlanRegistry registry, StorageLayout storage, IObjectStore objects,
     TimeProvider clock, JobQueue queue) : IImports
 {
     public async Task<BatchResponse> StartAsync(Guid token, Guid requestId, CancellationToken ct)
@@ -40,6 +40,7 @@ internal sealed class Imports(IDbContextFactory<PhotoDbContext> factory, IPlanRe
             SourceId = source.Id,
             Folder = plan.Intake.Path,
             Mode = plan.Intake.Mode,
+            ObjectStoreId = plan.Intake.Mode == ImportMode.Copy ? objects.Id : null,
             Created = clock.GetUtcNow().ToUnixTimeMilliseconds(),
             Total = plan.Entries.Count,
             Automatic = automatic != null,

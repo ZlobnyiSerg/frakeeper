@@ -57,7 +57,8 @@ internal static class Cards
             var preferred = pins != null && pins.TryGetValue(c.Id, out var pinned) ? pinned : c.DisplayAssetId;
             var media = preferred is long id && byAsset.TryGetValue(id, out var pinnedAsset) ? pinnedAsset :
                 own[c.Id].Where(x => x.Kind != MediaKind.Xmp).OrderByDescending(x => x.HasPreview)
-                    .ThenByDescending(x => x.Kind == MediaKind.Jpeg).ThenBy(x => x.Id).First();
+                    .ThenByDescending(x => x.Kind == MediaKind.Jpeg).ThenByDescending(x => x.Kind == MediaKind.Heif)
+                    .ThenBy(x => x.Id).First();
             result[c.Id] = new(c.Id, c.Name, c.Captured, c.Facts.Offset, c.Camera, c.Lens, c.FocalLength,
                 media.Id, media.HasPreview, own[c.Id].Select(x => x.Kind).Distinct().Order().ToArray(),
                 media.Kind == MediaKind.Video, c.Score, c.OwnerVerdict ?? c.Suggested, c.OwnerVerdict != null,
@@ -140,16 +141,18 @@ internal sealed class Library(IDbContextFactory<PhotoDbContext> factory, FileAcc
         foreach (var a in shot.Assets.OrderBy(a => a.File.Kind))
         {
             var f = a.File;
-            var loc = f.Locations.OrderBy(l => l.SourceId != null).ThenBy(l => l.Id).First();
+            var available = await access.LocateAsync(f, ct);
+            var loc = available ?? f.Locations.OrderBy(l => l.SourceId != null).ThenBy(l => l.Id).First();
             var facts = f.Facts;
             assets.Add(new AssetResponse(a.Id, f.Kind, f.OriginalName, loc.Path, loc.SourceId == null,
-                loc.SourceId ?? "library", await access.LocateAsync(f, ct) != null, f.Bytes, facts.Width, facts.Height, facts.Codec,
+                loc.SourceId ?? (loc.ObjectStoreId == null ? "library" : "s3"), available != null, f.Bytes, facts.Width, facts.Height, facts.Codec,
                 facts.Duration, f.Replica, f.Issue, f.HasPreview, a.Id == primary));
         }
         var canUndo = await db.Decisions.AnyAsync(d => d.CaptureId == id && !d.Undone, ct);
         var fileIds = shot.Assets.Select(a => a.FileId).ToArray();
         var metric = await db.Analyses.AsNoTracking().Where(m => fileIds.Contains(m.FileId))
-            .OrderByDescending(m => m.File.Kind == MediaKind.Jpeg).FirstOrDefaultAsync(ct);
+            .OrderByDescending(m => m.File.Kind == MediaKind.Jpeg).ThenByDescending(m => m.File.Kind == MediaKind.Heif)
+            .FirstOrDefaultAsync(ct);
         var sourceIds = await db.Receipts.Where(r => r.CaptureId == id).Select(r => r.SourceId).Distinct().ToListAsync(ct);
         var sources = sourceIds.Select(s => storage.Sources.FirstOrDefault(x => x.Id == s)?.Name ?? s).ToArray();
         return new(cards[id], assets.ToArray(), shot.Reasons.Split(',', StringSplitOptions.RemoveEmptyEntries),

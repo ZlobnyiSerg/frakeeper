@@ -163,7 +163,7 @@
                   href={originalUrl(asset.id)}><FileDown size={16}/></a>
               {/if}
             </div>
-            <p class="quiet">{kindName[asset.kind]} · {bytes(asset.bytes)} · {asset.managed ? 'В архиве' : 'На источнике'}</p>
+            <p class="quiet">{kindName[asset.kind]} · {bytes(asset.bytes)} · {asset.managed ? (asset.sourceId === 's3' ? 'В S3' : 'В архиве') : 'На источнике'}</p>
             <code>{asset.path}</code>
             {#if !asset.available || asset.issue}
               <p class="warn">{label(asset.issue, 'Файл недоступен')}</p>

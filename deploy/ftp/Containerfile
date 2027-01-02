@@ -1,0 +1,7 @@
+FROM docker.io/library/python:3.13-alpine
+RUN pip install --no-cache-dir --disable-pip-version-check pyftpdlib==2.2.0 \
+    && mkdir /incoming && chown 1654:1654 /incoming && chmod 700 /incoming
+COPY --chown=1654:1654 server.py /app/server.py
+USER 1654:1654
+EXPOSE 2121 30000-30004
+ENTRYPOINT ["python", "-B", "/app/server.py"]

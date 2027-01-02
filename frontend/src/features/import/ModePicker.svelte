@@ -6,9 +6,10 @@
   interface Props {
     mode: ImportMode
     allowMove: boolean
+    copyToS3?: boolean
     onchange: (mode: ImportMode) => void
   }
-  let { mode, allowMove, onchange }: Props = $props()
+  let { mode, allowMove, copyToS3, onchange }: Props = $props()
   const choices = [
     { mode: 'Copy', icon: Copy, text: 'Сохранить в архиве и оставить на источнике.' },
     { mode: 'Index', icon: FolderSearch, text: 'Открывать оригиналы прямо с источника.' },
@@ -21,7 +22,9 @@
   {#each choices.filter(c => c.mode !== 'Move' || allowMove) as choice (choice.mode)}
     <label class={{ chosen: mode === choice.mode }}>
       <choice.icon size={19} />
-      <span><strong>{modeName[choice.mode]}</strong>{choice.text}</span>
+      <span><strong>{modeName[choice.mode]}</strong>
+        {choice.mode === 'Copy' && copyToS3 ? 'Сохранить оригиналы в S3 и оставить на источнике.' : choice.text}
+      </span>
       <input type="radio" name="mode" value={choice.mode} checked={mode === choice.mode}
         onchange={() => onchange(choice.mode)} />
     </label>

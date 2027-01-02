@@ -16,6 +16,9 @@ internal static class AppSecurity
     internal static void AddLibrarySecurity(this WebApplicationBuilder builder, StorageLayout storage)
     {
         var services = builder.Services;
+        var gallery = new GalleryOrigin(builder.Configuration["Frakeeper:PublicUrl"]);
+        services.AddSingleton(gallery);
+        services.AddSingleton<GalleryAccess>();
         services.AddSingleton(storage);
         services.AddSingleton<IOwner, Owner>();
         services.AddSingleton<OwnerSessions>();
@@ -28,6 +31,7 @@ internal static class AppSecurity
         services.PostConfigure<HostFilteringOptions>(options =>
         {
             options.AllowedHosts = ["localhost", "127.0.0.1", "[::1]"];
+            if (gallery.Public != null) options.AllowedHosts.Add(gallery.Public.Host);
             options.IncludeFailureMessage = false;
         });
         var keys = StorageLayout.Resolve(storage.State, "keys");
@@ -70,6 +74,12 @@ internal static class AppSecurity
         services.AddRateLimiter(options =>
         {
             options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+            options.AddFixedWindowLimiter("album-password", window =>
+            {
+                window.Window = TimeSpan.FromMinutes(1);
+                window.PermitLimit = 12;
+                window.QueueLimit = 0;
+            });
             options.AddFixedWindowLimiter("login", window =>
             {
                 window.Window = TimeSpan.FromMinutes(1);
@@ -83,11 +93,24 @@ internal static class AppSecurity
     internal static void UseLibrarySecurity(this WebApplication app)
     {
         _ = app.Services.GetRequiredService<IOwner>();
+        var gallery = app.Services.GetRequiredService<GalleryOrigin>();
         app.UseExceptionHandler();
         app.UseStatusCodePages();
         app.Use(async (context, next) =>
         {
             var headers = context.Response.Headers;
+            var path = context.Request.Path;
+            if (gallery.GuestHost(context.Request) && !path.StartsWithSegments("/a") &&
+                !path.StartsWithSegments("/api/shared") && !path.StartsWithSegments("/assets") && path != "/mark.svg")
+            {
+                context.Response.StatusCode = 404;
+                return;
+            }
+            if (path.StartsWithSegments("/a") || path.StartsWithSegments("/api/shared"))
+            {
+                headers["X-Robots-Tag"] = "noindex, nofollow, noarchive";
+                headers.CacheControl = "private, no-store";
+            }
             headers.XContentTypeOptions = "nosniff";
             headers.XFrameOptions = "DENY";
             headers["Referrer-Policy"] = "no-referrer";

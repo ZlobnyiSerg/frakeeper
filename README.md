@@ -1,53 +1,150 @@
-# Frakeeper
+![Frakeeper — a kingfisher burst with the selected frame highlighted](docs/screenshots/frakeeper.webp)
 
-A local photo archive and burst picker built with .NET 10, SQLite and Svelte 5. Preview a shoot, keep one copy of identical bytes, attach a late RAW to an earlier JPEG, and turn your picks into a private album.
+<h1 align="center">From camera to private gallery</h1>
 
-**Working prototype.** Single owner, Russian interface, loopback access. The first release uses local CPU measurements. It runs without a cloud account or an AI model download. Camera FTP stays with your existing server, such as SFTPGo.
+<p align="center">
+  <strong>Keep every original. Pick the best frame. Share the album.</strong><br>
+  A self-hosted photo manager for photographers who shoot in bursts, work with RAW files and want control over where their photos live.
+</p>
 
-![Comparing two synthetic focus targets in the actual viewer](docs/screenshots/compare.png)
+<p align="center">
+  <a href="#quick-start"><strong>Quick start</strong></a> &nbsp; · &nbsp;
+  <a href="#camera-uploads">Camera uploads</a> &nbsp; · &nbsp;
+  <a href="#storage-options">Storage options</a> &nbsp; · &nbsp;
+  <a href="#guest-galleries">Guest galleries</a> &nbsp; · &nbsp;
+  <a href="#verify-the-build">Development</a>
+</p>
+
+## One shoot, one library
+
+Send a JPEG from the camera while you are still out shooting. Give it four stars and pin it to an album. Import the card later. Frakeeper recognizes the duplicate JPEG, attaches the matching Sony ARW to the same shot and keeps your rating and album cover intact.
+
+| **01 · Receive** | **02 · Review** | **03 · Deliver** |
+| --- | --- | --- |
+| Accept passive FTP uploads, watch an incoming folder or preview a card import. See duplicates and naming conflicts before copying. | Compare two frames at the same zoom. Check sharpness and clipping, protect exposure brackets and override any suggestion. | Order the photos, choose a cover and pin the version you want people to see. Send one link per album and revoke it at any time. |
+
+### Built around the original files
+
+- **Byte-verified imports.** Frakeeper checks length and SHA-256, preserves the camera's local day and puts undated files in a separate folder. Similar images remain distinct.
+- **A timeline for photos and video.** Browse JPEG, Sony ARW, HEIF stills and MP4 together. Search by name and filter by date, camera, rating decision or tag. Link an unambiguous XMP sidecar to its photo.
+- **Local burst selection.** CPU analysis suggests a lead frame and explains close calls. Use synchronized pan and zoom, keyboard shortcuts, stars and undo. Rejecting a frame never deletes it.
+- **A recoverable catalogue.** SQLite tracks the queue, file locations, decisions and albums. Resume interrupted work, verify a second copy and restore a catalogue snapshot into a fresh directory.
+
+> **Field check · Sony α7C II on Apple Silicon**
+>
+> 355 originals across 307 shots, including 48 RAW + JPEG pairs and 17 videos. All 355 files matched their source hashes after recovery. A second import added zero files. [Read the verification notes](docs/verification.md).
+
+## Quick start
+
+The gallery kit includes the web app, a private [SeaweedFS](https://github.com/seaweedfs/seaweedfs) S3 bucket and a camera FTP receiver built with [pyftpdlib](https://github.com/giampaolo/pyftpdlib). It runs on one host. No cloud account, GPU or model download is required.
+
+Install Podman with a Compose provider, OpenSSL and a POSIX shell. Start the Podman machine first on macOS. Run from the repository root.
+
+~~~sh
+./deploy/gallery.sh
+./deploy/gallery.sh exec -T archive cat /state/owner-password.txt
+~~~
+
+Open **[Frakeeper on localhost](http://127.0.0.1:5180/)** and sign in with the generated owner password. The second command displays a secret. Keep it out of logs and screenshots.
+
+1. Put a few test copies in `deploy/sources/card`. Select the card source, review the plan and start a **Copy** import. The card mount is read-only.
+2. Open the timeline, select two shots and compare them. Use `0`–`5` for stars, `P` to pick, `X` to reject and Ctrl+Z to undo.
+3. Add your picks to an album. Choose the cover, arrange the shots and open the sharing dialog when you are ready.
+
+The kit starts on loopback. Keep the generated files in `deploy/.private/` private and backed up. Stop with `./deploy/gallery.sh stop` and resume with `./deploy/gallery.sh start`. Preserve the named volumes. Removing them can destroy your library.
+
+**Project status** · Working single-owner prototype. The current interface is in Russian. Review the [platform matrix](docs/verification.md) before relying on a deployment for irreplaceable originals.
+
+### Take the kit to another host
+
+After a successful Podman build, run `./deploy/package-gallery.sh` to export the app, FTP receiver and SeaweedFS images with the launcher and checksum. The archive is specific to the build machine's Linux container architecture. Extract it on a matching Podman host and run `./start.sh` in the extracted folder. The launcher loads the images and generates fresh credentials. Data volumes and existing credentials stay on the original host.
+
+## Camera uploads
+
+The kit creates a dedicated inbox. See the [Sony setup guide](deploy/README.md#sony-α7c-ii-ilce-7cm2). Only the receiver can write to it. Frakeeper monitors it automatically in a new catalogue, recognizes completed uploads and copies them into the archive. Keep enough space for incoming files. Copy leaves them in place.
+
+On a **trusted private network**, set the host's LAN address before starting the kit. Use a fixed address that the camera can reach. The example below uses a documentation address.
+
+~~~sh
+export FRAKEEPER_FTP_HOST=192.0.2.10
+./deploy/gallery.sh
+~~~
+
+| Camera setting | Value |
+| --- | --- |
+| Host name and port | Your server's LAN address and `2121` |
+| User name | `camera` |
+| Password | The value of `CAMERA_PASSWORD` in `deploy/.private/camera.env` |
+| Passive mode | On. Allow TCP ports `30000–30004` from the camera |
+| Destination | `/` |
+
+On a Sony α7C II, [register the server](https://helpguide.sony.net/di/ftp_2360/v1/en/contents/FTP_server_registration.html), then enable [automatic transfer](https://helpguide.sony.net/di/ftp_2360/v1/en/contents/auto_transfer.html). Start with one JPEG. The receiver speaks plain FTP. Credentials and media travel unencrypted. Restrict the ports to the camera network and keep them off the public internet.
+
+## Storage options
+
+| Deployment | Original files | How to start |
+| --- | --- | --- |
+| **Gallery kit** | Private S3 objects on a persistent SeaweedFS volume | `./deploy/gallery.sh` |
+| **External S3** | A private bucket in Yandex Object Storage or a compatible service | Point `FRAKEEPER_S3_CONFIG` at a private environment file |
+| **Local disk** | Date-based folders under `/library/Originals` | [Standalone Compose](#start-with-docker-compose) or the [native Mac package](packaging/macos/README.md) |
+| **Index in place** | Existing external files stay where they are | Choose Index for a source in the app |
+
+### Connect an external bucket
+
+Use a fresh deployment with a dedicated bucket or prefix. Create the bucket first. The app uses the AWS SDK with path-style requests and checks every uploaded object by reading it back. Allow object reads, writes and multipart operations. See [Yandex's .NET setup](https://yandex.cloud/en/docs/storage/tools/aws-sdk-net).
+
+Save the following settings in a file outside the repository, readable only by the service operator. Replace the sample values with your own.
+
+~~~dotenv
+Frakeeper__S3__Endpoint=https://storage.yandexcloud.net
+Frakeeper__S3__Region=ru-central1
+Frakeeper__S3__Bucket=your-private-bucket
+Frakeeper__S3__Prefix=frakeeper
+Frakeeper__S3__AccessKey=your-access-key
+Frakeeper__S3__SecretKey=your-secret-key
+~~~
+
+~~~sh
+export FRAKEEPER_S3_CONFIG="$HOME/.config/frakeeper/storage.env"
+./deploy/gallery.sh
+~~~
+
+With that variable set, the kit starts the app and FTP receiver without the local object server. Keep the same configuration for subsequent commands. Switching endpoints does not migrate existing originals. S3 keys use content hashes. The catalogue retains readable names, capture days and associations. The S3 integration was exercised against SeaweedFS in Podman. A live Yandex bucket has not been tested.
+
+Keep SQLite and its keys on local disk in `/state`. The app uses `/cache` for previews and temporary transfers. Allow space for the largest concurrent files. Full read-back verification and media requests can incur S3 transfer costs. Back up the catalogue **and** originals independently. A bucket on the same host is not an independent backup. [Recovery guide](docs/restore.md).
+
+## Guest galleries
+
+Every album starts private. The owner chooses when to create a unique `/a/{guid}` address.
+
+| Access | What a visitor needs |
+| --- | --- |
+| Private | No guest page is available |
+| Link | The unlisted URL |
+| Password | The URL and a separate album password |
+
+Guests see a responsive cover, two grid sizes and a full-screen viewer with swipe and keyboard navigation. The gallery follows the album's current order and pinned versions. It serves resized JPEGs without EXIF and video posters. Original MP4 playback is a separate opt-in that can expose audio and metadata. Original photos, file paths and owner ratings stay private.
+
+Changing access replaces the link and invalidates earlier guest sessions. Revocation prevents new requests. A visitor can retain anything already downloaded.
+
+For remote guests, set `FRAKEEPER_PUBLIC_URL` to a dedicated HTTPS origin and configure a reverse proxy that preserves the host header and serves only guest routes and client assets. Keep the owner app on loopback and disable request-path logging for guest links. [Deployment instructions](deploy/README.md#publish-a-gallery-on-a-dedicated-host).
 
 ## Start with Docker Compose
 
-Install Docker with Compose. Run these commands from the repository root. Start with disposable copies of photos in `deploy/sources/ftp` and `deploy/sources/card`. Compose creates those directories if missing.
+For a local filesystem archive with an existing inbox, use the smaller standalone stack. It starts with monitoring disabled.
 
 ~~~sh
 docker compose -f deploy/compose.yaml up -d --build
 docker compose -f deploy/compose.yaml exec archive cat /state/owner-password.txt
 ~~~
 
-Open [Frakeeper](http://127.0.0.1:5180/). The second command reads the generated password from the private state volume. Keep it private. When you supply `Frakeeper__PasswordFile` or `Frakeeper__Password` the service uses that value instead.
+Set `FRAKEEPER_INBOX` and `FRAKEEPER_CARD` to absolute host paths before starting. The default mounts are read-only. `FRAKEEPER_PORT` changes the loopback port. If the NuGet v3 endpoint is unreachable, use `FRAKEEPER_NUGET_SOURCE=https://www.nuget.org/api/v2/` for the build.
 
-1. Choose **Импортировать**. Select a source and an optional folder, then **Показать план импорта**.
-2. Check names, duplicate matches and capture dates. Choose **Начать импорт** to save the batch in SQLite. Copy leaves the source intact. Index references an external library in place.
-3. Open **Все кадры** or **Серии**. Select two shots, choose **Сравнить**, zoom, and set stars or a verdict. The viewer supports arrows, `0`–`5`, `P`, `X`, `I` and Ctrl+Z.
-4. Select shots and choose **В альбом**. Album order, cover and pinned versions are independent of disk paths.
-5. Turn on monitoring under **Источники** if the selected folder should be scanned automatically. Monitoring starts disabled. A periodic scan recovers missed events.
-
-For an existing FTP folder, set `FRAKEEPER_INBOX` and `FRAKEEPER_CARD` to absolute host paths before starting Compose. The default mounts are read-only. `FRAKEEPER_PORT` changes the loopback port. If the NuGet v3 endpoint is unreachable, use `FRAKEEPER_NUGET_SOURCE=https://www.nuget.org/api/v2/` for the build. Stop and start with `docker compose -f deploy/compose.yaml stop` and `docker compose -f deploy/compose.yaml start`. Keep the named volumes. Removing them can destroy the catalogue and managed files.
-
-## How storage works
-
-| Location | Role |
-|---|---|
-| `/sources/ftp`, `/sources/card` | Configured input roots. The browser only sees logical IDs and relative paths |
-| `/library/Originals/YYYY/YYYY-MM-DD` | Managed files grouped by the camera's local calendar day. Missing dates use `_undated` |
-| `/state` | File-backed SQLite catalogue, queue, keys, generated password and local catalogue snapshots |
-| `/cache` | Rebuildable previews |
-| `/backup` | Optional independent replica destination, configured separately |
-
-Keep the database on a local disk. A catalogue snapshot contains decisions and references. Protect the original files with a separate backup as well. See the [backup and recovery instructions](docs/restore.md) and [deployment guide](docs/release.md).
-
-- File identity uses verified SHA-256 and length. Similar pictures remain distinct. JPEG, ARW and an unambiguous XMP can represent one capture. MP4 playback depends on the browser codec.
-- Ranking considers sharpness and clipping. The reviewer can override a choice or undo it. Exposure brackets stay together for review. A reject rating never deletes a file.
-- Move is disabled in the default configuration. Enabling it requires an explicitly writable temporary source, `AllowMove` for that root and an explicit choice in the UI. Use it only after checking recovery with copies. Never grant it to a camera card.
-
-## Other platforms
-
-The [Containerfile](Containerfile) builds an OCI image. Linux amd64 and emulated Linux arm64 were exercised under Docker and Podman. The Podman test used a temporary single-UID namespace. [Apple Silicon packaging](packaging/macos/README.md) includes the .NET runtime and media tools. Native execution on a Mac is still unverified. See the [verification matrix](docs/verification.md) for what was actually tested.
+Move is disabled by default and unavailable in S3 mode. On local storage it requires an explicitly writable temporary source, `AllowMove` and an explicit choice in the UI. Never enable it for a camera card.
 
 ## Run locally
 
-Install the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) and Node.js 24 LTS. Put ExifTool, FFmpeg and FFprobe on PATH for RAW extraction and video support. Linux also needs libvips. NuGet supplies the native libvips binary for Windows x64 and macOS arm64.
+Install the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) and Node.js 24 LTS. Put ExifTool, FFmpeg and FFprobe on PATH for RAW extraction, HEIF previews and video support. Linux also needs libvips. NuGet supplies the native libvips binary for Windows x64 and macOS arm64.
 
 From the repository root, set an absolute `Frakeeper__Home` in the API process environment. If omitted, the native app creates a `Frakeeper` folder under local application data. The default source is `Incoming` under that directory. The generated owner password is in `state/owner-password.txt`. Run the server in one terminal and the frontend in another.
 
@@ -73,7 +170,7 @@ npm --prefix frontend test
 npm --prefix frontend run build
 ~~~
 
-For the opt-in media tests, follow the [fixture guide](testdata/README.md) and set `FRAKEEPER_BENCH` to the directory containing `controls` and `sequences`. Install Chromium for Playwright or set `PLAYWRIGHT_CHANNEL=chrome` to use Chrome. Run `npm --prefix frontend run test:browser` for local UI tests with a simulated API. The [verification guide](docs/verification.md) also covers the real server workflow.
+For the opt-in media tests, follow the [fixture guide](testdata/README.md) and set `FRAKEEPER_BENCH` to the directory containing `controls` and `sequences`. Install Chromium for Playwright or set `PLAYWRIGHT_CHANNEL=chrome` to use Chrome. Run `npm --prefix frontend run test:browser` for local UI tests with a simulated API. The [verification guide](docs/verification.md) also covers the real server workflow. The [FTP smoke test](tests/smoke/camera.py) and [guest gallery test](tests/smoke/gallery.mjs) require an isolated test library. Run `python3 tests/smoke/test_macos_pack.py` to exercise the package download cache without fetching binaries.
 
 ## Run the combined package
 

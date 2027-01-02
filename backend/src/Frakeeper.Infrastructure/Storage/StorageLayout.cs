@@ -10,6 +10,7 @@ public sealed class LibraryOptions
     public string? Cache { get; set; }
     public string? Library { get; set; }
     public string? Backup { get; set; }
+    public S3Options? S3 { get; set; }
     public SourceOptions[] Sources { get; set; } = [];
     public int StableSeconds { get; set; } = 5;
     public bool UseFileSystemWatcher { get; set; } = true;
@@ -26,6 +27,7 @@ public sealed class SourceOptions
     public string Name { get; set; } = "";
     public string Path { get; set; } = "";
     public bool AllowMove { get; set; }
+    public bool WatchOnFirstRun { get; set; }
 }
 
 public sealed record SourceRoot(string Id, string Name, string Root, bool AllowMove);
@@ -55,7 +57,7 @@ public sealed class StorageLayout
             ? [new SourceOptions { Id = "inbox", Name = "Incoming", Path = Path.Combine(home, "Incoming") }]
             : options.Sources;
         Sources = sources.Select(x => new SourceRoot(x.Id, string.IsNullOrWhiteSpace(x.Name) ? x.Id : x.Name,
-            Absolute(x.Path), x.AllowMove)).ToArray();
+            Absolute(x.Path), x.AllowMove && options.S3 == null)).ToArray();
         if (Sources.Any(x => !Regex.IsMatch(x.Id, @"\A[A-Za-z0-9_-]{1,48}\z") || x.Name.Length > 120)
             || Sources.Select(x => x.Id).Distinct(StringComparer.OrdinalIgnoreCase).Count() != Sources.Count)
             throw new InvalidOperationException("Set unique source IDs and short names in Frakeeper:Sources.");

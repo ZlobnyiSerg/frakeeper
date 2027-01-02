@@ -25,7 +25,7 @@ internal sealed class Watches(StorageLayout storage, IDbContextFactory<PhotoDbCo
             var online = StorageLayout.Online(s.Root);
             return new SourceResponse(s.Id, s.Name, online, policy?.Enabled ?? false, policy?.Mode ?? ImportMode.Copy,
                 s.AllowMove, policy?.LastScan is long at ? DateTimeOffset.FromUnixTimeMilliseconds(at) : null,
-                !online ? "offline" : policy?.Issue);
+                !online ? "offline" : policy?.Issue, storage.Options.S3 != null);
         }).ToArray();
     }
 

@@ -1,0 +1,49 @@
+name: frakeeper-gallery
+services:
+  archive:
+    image: localhost/frakeeper:gallery
+    build:
+      context: ..
+      dockerfile: Containerfile
+      args:
+        NUGET_SOURCE: ${FRAKEEPER_NUGET_SOURCE:-https://api.nuget.org/v3/index.json}
+    ports:
+      - "127.0.0.1:${FRAKEEPER_PORT:-5180}:8080"
+    env_file:
+      - ${FRAKEEPER_S3_CONFIG:-./.private/archive.env}
+    environment:
+      Frakeeper__Sources__0__WatchOnFirstRun: "true"
+      Frakeeper__PublicUrl: ${FRAKEEPER_PUBLIC_URL:-}
+      Frakeeper__RescanSeconds: "10"
+    volumes:
+      - state:/state
+      - cache:/cache
+      - incoming:/sources/ftp:ro
+      - ${FRAKEEPER_CARD:-./sources/card}:/sources/card:ro
+    read_only: true
+    tmpfs:
+      - /tmp:size=256m,mode=1777
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    stop_grace_period: 30s
+  camera:
+    image: localhost/frakeeper-camera:local
+    build:
+      context: ./ftp
+      dockerfile: Containerfile
+    ports:
+      - "${FRAKEEPER_FTP_HOST:-127.0.0.1}:2121:2121"
+      - "${FRAKEEPER_FTP_HOST:-127.0.0.1}:30000-30004:30000-30004"
+    environment:
+      CAMERA_ADDRESS: ${FRAKEEPER_FTP_HOST:-127.0.0.1}
+    env_file:
+      - ./.private/camera.env
+    volumes:
+      - incoming:/incoming
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    read_only: true
+volumes:
+  incoming:
+  state:
+  cache:

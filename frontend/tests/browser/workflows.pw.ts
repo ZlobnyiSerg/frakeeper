@@ -158,3 +158,47 @@ test('mobile navigation, explicit Move consent, status and expiry', async ({ pag
   await expect(page.getByText(/Сеанс завершён/)).toBeVisible()
   expect(api.errors).toEqual([])
 })
+
+test('guest link keeps the owner workspace private and supports keyboard navigation', async ({ page }) => {
+  const link = '41338ca0-d35d-494f-9f22-0b41e79a25f1'
+  const root = '/api/shared/' + link
+  const requests: string[] = []
+  let unlocked = false
+  await page.route('**/api/**', async route => {
+    const req = route.request()
+    const path = new URL(req.url()).pathname
+    requests.push(path)
+    if (path === root + '/unlock') {
+      expect(req.headers()['x-csrf-token']).toBe('guest-token')
+      unlocked = true
+      return route.fulfill({ status: 204 })
+    }
+    if (path === root) return route.fulfill({ json: unlocked ? {
+      locked: false, name: 'Evening light', cover: 1, csrfToken: null,
+      items: [0, 1, 2].map(position => ({ position, video: false, canPlay: false }))
+    } : { locked: true, name: null, items: [], cover: null, csrfToken: 'guest-token' } })
+    if (!path.startsWith(root + '/') || !unlocked) return route.fulfill({ status: 403 })
+    return route.fulfill({ contentType: 'image/svg+xml', body:
+      '<svg xmlns="http://www.w3.org/2000/svg" width="600" height="400"><rect width="100%" height="100%" fill="#556677"/></svg>' })
+  })
+  await page.goto('/a/' + link)
+  await expect(page.getByLabel('Пароль альбома')).toBeVisible()
+  expect(requests).toEqual([root])
+  await accessibility(page)
+  await page.getByLabel('Пароль альбома').fill('guest-only')
+  await page.getByRole('button', { name: 'Открыть альбом' }).click()
+  await expect(page.getByRole('heading', { name: 'Evening light' })).toBeVisible()
+  await expect(page.locator('header .photo')).toHaveAttribute('src', root + '/1/preview')
+  await accessibility(page)
+  await page.getByRole('button', { name: 'Смотреть альбом' }).click()
+  const viewer = page.getByRole('dialog')
+  await expect(viewer).toBeVisible()
+  await page.keyboard.press('ArrowLeft')
+  await expect(viewer.locator('img')).toHaveAttribute('src', root + '/2/preview')
+  await accessibility(page)
+  await page.keyboard.press('Escape')
+  await expect(viewer).toBeHidden()
+  await page.setViewportSize({ width: 360, height: 740 })
+  await inspect(page, 'mobile-guest')
+  expect(requests.every(path => path.startsWith(root))).toBe(true)
+})

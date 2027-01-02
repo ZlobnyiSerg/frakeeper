@@ -69,6 +69,9 @@ public sealed class Album
     public required string Name { get; set; }
     public long Version { get; set; } = 1;
     public long? CoverId { get; set; }
+    public Guid? ShareId { get; set; }
+    public string? SharePasswordHash { get; set; }
+    public bool ShareVideos { get; set; }
     public List<AlbumItem> Items { get; } = [];
 }
 
@@ -122,6 +125,7 @@ public sealed partial class PhotoDbContext
         });
         builder.Entity<Album>(a =>
         {
+            a.HasIndex(x => x.ShareId).IsUnique();
             a.Property(x => x.Version).IsConcurrencyToken();
             a.HasOne<Capture>().WithMany().HasForeignKey(x => x.CoverId);
         });

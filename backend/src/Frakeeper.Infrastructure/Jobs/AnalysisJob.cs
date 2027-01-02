@@ -50,14 +50,14 @@ internal sealed class AnalysisJob(IDbContextFactory<PhotoDbContext> factory, Fil
         await using var db = await factory.CreateDbContextAsync(ct);
         var file = await db.Files.Include(f => f.Locations).SingleAsync(f => f.Id == job.FileId, ct);
         if (file.Kind == MediaKind.Xmp) return;
-        var source = await files.LocateAsync(file, ct) ?? throw new LibraryError("offline", 409);
-        if (!await FileIntegrity.MatchesAsync(source, file.Hash, file.Bytes, ct)) throw new LibraryError("changed", 409);
         var path = files.PreviewPath(file);
         StorageLayout.CreatePrivate(Path.GetDirectoryName(path)!);
+        var (_, original) = await files.OpenVerifiedAsync(file, ct);
         Metrics? metrics = null;
         try
         {
-            metrics = await renderer.RenderAsync(file, source, path, ct);
+            await using (original)
+                metrics = await renderer.RenderAsync(file, original.Name, path, ct);
             file.HasPreview = true;
             file.Issue = file.Facts.Issue;
             files.TrimCache(path);

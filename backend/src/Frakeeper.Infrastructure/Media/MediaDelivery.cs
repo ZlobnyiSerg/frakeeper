@@ -8,23 +8,67 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Frakeeper.Infrastructure.Media;
 
-internal sealed class FileAccessService(StorageLayout storage)
+internal sealed class FileAccessService(StorageLayout storage, IObjectStore objects)
 {
-    internal async Task<string?> LocateAsync(StoredFile file, CancellationToken ct)
+    internal async Task<FileLocation?> LocateAsync(StoredFile file, CancellationToken ct)
     {
-        foreach (var location in file.Locations.OrderBy(x => x.SourceId == null ? 0 : 1))
+        // Only the detail view of a managed copy may use the fast path. Removable
+        // sources can have identical file names, lengths and timestamps on different cards.
+        var managed = file.Locations.FirstOrDefault(l => l.SourceId == null);
+        if (managed != null)
         {
             try
             {
-                var root = location.SourceId == null ? storage.Library : storage.Source(location.SourceId).Root;
-                var path = StorageLayout.Resolve(root, location.Path);
-                // Restored replicas may have a different modification time. Recheck the bytes before accepting them.
-                if (FileIntegrity.SameStamp(path, file.Bytes, location.Modified) ||
-                    await FileIntegrity.MatchesAsync(path, file.Hash, file.Bytes, ct)) return path;
+                if (managed.ObjectStoreId is { } store)
+                    return await objects.ExistsAsync(store, file.Hash, file.Bytes, ct) ? managed : null;
+                var path = StorageLayout.Resolve(storage.Library, managed.Path);
+                if (FileIntegrity.SameStamp(path, file.Bytes, managed.Modified)) return managed;
             }
             catch (Exception ex) when (ex is UnauthorizedAccessException or IOException or LibraryError) { }
         }
-        return null;
+        try
+        {
+            var (location, stream) = await OpenVerifiedAsync(file, ct);
+            await stream.DisposeAsync();
+            return location;
+        }
+        catch (LibraryError) { return null; }
+    }
+
+    internal async Task<(FileLocation Location, FileStream Stream)> OpenVerifiedAsync(StoredFile file, CancellationToken ct)
+    {
+        var changed = false;
+        LibraryError? remoteError = null;
+        foreach (var location in file.Locations.OrderBy(l => l.SourceId != null).ThenBy(l => l.Id))
+        {
+            ct.ThrowIfCancellationRequested();
+            FileStream? stream = null;
+            try
+            {
+                if (location.ObjectStoreId is { } store)
+                {
+                    try { return (location, await objects.OpenAsync(store, file.Hash, file.Bytes, ct)); }
+                    catch (LibraryError ex) { remoteError = ex; continue; }
+                }
+                var root = location.SourceId == null ? storage.Library : storage.Source(location.SourceId).Root;
+                stream = FileIntegrity.Open(StorageLayout.Resolve(root, location.Path));
+                if (stream.Length != file.Bytes || await FileIntegrity.HashAsync(stream, ct) != file.Hash)
+                {
+                    changed = true;
+                    continue;
+                }
+                stream.Position = 0;
+                var verified = stream;
+                stream = null; // The caller owns the same handle that was hashed.
+                return (location, verified);
+            }
+            catch (Exception ex) when (ex is UnauthorizedAccessException or IOException or LibraryError) { }
+            finally
+            {
+                if (stream != null) await stream.DisposeAsync();
+            }
+        }
+        throw remoteError ?? new LibraryError(changed ? "changed" : "offline", 409);
     }
 
     internal string PreviewPath(StoredFile file)
@@ -76,24 +120,12 @@ internal sealed class MediaDelivery(IDbContextFactory<PhotoDbContext> factory, F
             }
             return new(FileIntegrity.Open(path), "image/jpeg");
         }
-        var original = await files.LocateAsync(file, ct) ?? throw new LibraryError("offline", 409);
-        var stream = FileIntegrity.Open(original);
-        try
+        var (_, stream) = await files.OpenVerifiedAsync(file, ct);
+        return file.Kind switch
         {
-            if (stream.Length != file.Bytes || await FileIntegrity.HashAsync(stream, ct) != file.Hash)
-                throw new LibraryError("changed", 409);
-            stream.Position = 0;
-            return file.Kind switch
-            {
-                MediaKind.Video => new(stream, "video/mp4"),
-                MediaKind.Jpeg => new(stream, "image/jpeg"),
-                _ => new(stream, "application/octet-stream", file.OriginalName)
-            };
-        }
-        catch
-        {
-            await stream.DisposeAsync();
-            throw;
-        }
+            MediaKind.Video => new(stream, "video/mp4"),
+            MediaKind.Jpeg => new(stream, "image/jpeg"),
+            _ => new(stream, "application/octet-stream", file.OriginalName)
+        };
     }
 }

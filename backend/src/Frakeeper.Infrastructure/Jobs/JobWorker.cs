@@ -137,7 +137,7 @@ internal sealed class JobWorker(ICatalogueRuntime runtime, IDbContextFactory<Pho
                 IOException => "storageError",
                 _ => "error"
             };
-            retry = job.Attempts < 3 && (ex is IOException or DbUpdateException || failure is "offline" or "backupOffline");
+            retry = job.Attempts < 3 && (ex is IOException or DbUpdateException || failure is "offline" or "backupOffline" or "objectStoreOffline");
             logger.LogWarning("Job {Id} ({Kind}) attempt {Attempt} failed: {Code} ({Type})", job.Id, job.Kind,
                 job.Attempts, failure, ex.GetType().Name);
         }

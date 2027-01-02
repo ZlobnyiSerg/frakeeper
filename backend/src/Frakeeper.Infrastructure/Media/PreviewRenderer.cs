@@ -25,6 +25,7 @@ internal sealed class PreviewRenderer(StorageLayout storage, IPhotoAnalyzer anal
         var bytes = file.Kind switch
         {
             MediaKind.Jpeg => await File.ReadAllBytesAsync(original, ct),
+            MediaKind.Heif => await HeifAsync(file, original, ct),
             MediaKind.Raw => await EmbeddedAsync(original, ct),
             MediaKind.Video => await PosterAsync(original, ct),
             _ => throw new LibraryError("unsupported")
@@ -37,7 +38,7 @@ internal sealed class PreviewRenderer(StorageLayout storage, IPhotoAnalyzer anal
         // Rotation can request scanlines in reverse order. Materialize the bounded preview before
         // applying EXIF, so both consumers see identical pixels even with sequential JPEG decoders.
         using var pixels = reduced.CopyMemory();
-        using var oriented = Orient(pixels, file.Kind == MediaKind.Video ? 1 : file.Facts.Orientation);
+        using var oriented = Orient(pixels, file.Kind is MediaKind.Video or MediaKind.Heif ? 1 : file.Facts.Orientation);
         var jpeg = oriented.JpegsaveBuffer(q: 86, keep: Enums.ForeignKeep.None);
         var partial = target + ".partial";
         StorageLayout.CheckEntry(partial);
@@ -81,6 +82,33 @@ internal sealed class PreviewRenderer(StorageLayout storage, IPhotoAnalyzer anal
             if (bytes.Length > 0) return bytes;
         }
         throw new LibraryError("previewUnavailable");
+    }
+
+    private async Task<byte[]> HeifAsync(StoredFile file, string original, CancellationToken ct)
+    {
+        // FFmpeg assembles Sony's image grid and applies its rotation. A separate scale filter
+        // conflicts with the grid filter, so let libvips reduce the assembled JPEG.
+        if (file.Facts.Width is int w && file.Facts.Height is int h && (long)w * h > 128_000_000)
+            throw new LibraryError("mediaLimit");
+        bool FullFrame(Image image) => file.Facts.Width is not int width || file.Facts.Height is not int height ||
+            (image.Width, image.Height) == (width, height) || (image.Width, image.Height) == (height, width);
+        try
+        {
+            var bytes = await MediaProcess.RunAsync(storage.Options.Ffmpeg,
+                ["-nostdin", "-v", "error", "-protocol_whitelist", "file,pipe", "-threads", "2",
+                 "-filter_complex_threads", "2", "-f", "mov", "-i", original, "-frames:v", "1",
+                 "-an", "-c:v", "mjpeg", "-threads", "1", "-q:v", "3", "-f", "image2pipe", "pipe:1"], ct, 64 * 1024 * 1024);
+            using var image = Image.NewFromBuffer(bytes);
+            if (FullFrame(image)) return bytes;
+        }
+        catch (LibraryError ex) when (ex.Code is "invalidMedia" or "toolUnavailable") { }
+        // Ubuntu 24.04's FFmpeg may reject a still or return just one tile.
+        // libheif applies the container transform when decoding the primary image.
+        ct.ThrowIfCancellationRequested();
+        using var primary = Image.Heifload(original, access: Enums.Access.Sequential, failOn: Enums.FailOn.Error);
+        if (!FullFrame(primary)) throw new LibraryError("previewUnavailable");
+        using var reduced = primary.ThumbnailImage(1920, height: 1920, size: Enums.Size.Down);
+        return reduced.JpegsaveBuffer(q: 92, keep: Enums.ForeignKeep.None);
     }
 
     private Task<byte[]> PosterAsync(string original, CancellationToken ct) =>

@@ -111,7 +111,7 @@
     <div>
       <h1>{plan ? 'План импорта' : 'Импорт'}</h1>
       {#if plan}
-        <p>{source?.name}{folder?.path ? ' / ' + folder.path : ''} · {modeName[mode]}</p>
+        <p>{source?.name}{folder?.path ? ' / ' + folder.path : ''} · {modeName[mode]}{source?.copyToS3 && mode === 'Copy' ? ' в S3' : ''}</p>
       {:else}
         <p>Проверьте состав съёмки до записи в архив.</p>
       {/if}
@@ -191,7 +191,7 @@
 
       <div class="panel stack settings">
         <fieldset disabled={busy === 'scan'}>
-          <ModePicker {mode} allowMove={source?.allowMove ?? false} onchange={selected => mode = selected}/>
+          <ModePicker {mode} allowMove={source?.allowMove ?? false} copyToS3={source?.copyToS3} onchange={selected => mode = selected}/>
         </fieldset>
         <div class="selection">
           <FolderOpen size={18} />

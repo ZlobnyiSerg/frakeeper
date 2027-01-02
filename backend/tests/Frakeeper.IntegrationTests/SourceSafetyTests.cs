@@ -12,6 +12,87 @@ namespace Frakeeper.IntegrationTests;
 public sealed class SourceSafetyTests
 {
     [Fact]
+    public async Task Camera_watch_is_seeded_only_once_and_never_undoes_the_owner_choice()
+    {
+        await using var host = new LibraryHost();
+        host.Overrides["Sources:0:WatchOnFirstRun"] = "true";
+        await using (var app = host.WithWebHostBuilder(_ => { }))
+        {
+            using var owner = await host.SignInOn(app);
+            var sources = await owner.Get("sources");
+            Assert.True(sources[0].GetProperty("watching").GetBoolean());
+            Assert.False(sources[1].GetProperty("watching").GetBoolean());
+            Assert.Equal("Copy", sources[0].GetProperty("mode").GetString());
+            await owner.Put("sources/ftp/watch", new { enabled = false, mode = "Copy" });
+        }
+        using var reopened = await host.SignIn();
+        Assert.False((await reopened.Get("sources"))[0].GetProperty("watching").GetBoolean());
+    }
+
+    [Fact]
+    public async Task Changed_first_location_does_not_hide_another_verified_indexed_copy()
+    {
+        await using var host = new LibraryHost();
+        await using var app = host.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
+            services.Replace(ServiceDescriptor.Singleton<IMediaReader>(new FixedReader()))));
+        byte[] expected = [10, 20, 30];
+        TestFiles.Write(host.Card, "first.jpg", expected);
+        TestFiles.Write(host.Inbox, "second.jpg", expected);
+        using var owner = await host.SignInOn(app);
+        await owner.Import("card", "Index");
+        await owner.Import("ftp", "Index");
+        await app.IdleAsync();
+        var first = Path.Combine(host.Card, "first.jpg");
+        var stamp = File.GetLastWriteTimeUtc(first);
+        await File.WriteAllBytesAsync(first, [30, 20, 10]);
+        File.SetLastWriteTimeUtc(first, stamp);
+
+        var shot = Assert.Single((await owner.Get("captures")).GetProperty("items").EnumerateArray());
+        var asset = (await owner.Get("captures/" + shot.GetProperty("id").GetInt64())).GetProperty("assets")[0];
+        Assert.Equal("ftp", asset.GetProperty("sourceId").GetString());
+        Assert.Equal("second.jpg", asset.GetProperty("path").GetString());
+        Assert.Equal(expected, await owner.GetByteArrayAsync($"/api/media/{asset.GetProperty("id").GetInt64()}/original"));
+    }
+
+    [Fact]
+    public async Task A_different_card_with_the_same_stamp_is_not_the_rated_original()
+    {
+        await using var host = new LibraryHost();
+        await using var app = host.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
+            services.Replace(ServiceDescriptor.Singleton<IMediaReader>(new FixedReader()))));
+        const string name = "frame.JPG";
+        byte[] expected = [1, 2, 3];
+        TestFiles.Write(host.Card, name, expected);
+        var file = Path.Combine(host.Card, name);
+        var stamp = File.GetLastWriteTimeUtc(file);
+        using var owner = await host.SignInOn(app);
+        await owner.Import("card", "Index");
+        await app.IdleAsync();
+        var shot = Assert.Single((await owner.Get("captures")).GetProperty("items").EnumerateArray());
+        var detail = "captures/" + shot.GetProperty("id").GetInt64();
+        var original = $"/api/media/{shot.GetProperty("assetId").GetInt64()}/original";
+        await owner.Put(detail + "/decision", new { version = shot.GetProperty("version").GetInt64(), stars = 4 });
+
+        var detached = Path.Combine(host.Home, "detached");
+        Directory.Move(host.Card, detached);
+        Directory.CreateDirectory(host.Card);
+        TestFiles.Write(host.Card, name, [3, 2, 1]);
+        File.SetLastWriteTimeUtc(file, stamp);
+        using var blocked = await owner.GetAsync(original);
+        Assert.Equal(HttpStatusCode.Conflict, blocked.StatusCode);
+        Assert.Equal("changed", (await blocked.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("code").GetString());
+        Assert.False((await owner.Get(detail)).GetProperty("assets")[0].GetProperty("available").GetBoolean());
+
+        Directory.Move(host.Card, Path.Combine(host.Home, "other"));
+        Directory.Move(detached, host.Card);
+        var restored = await owner.Get(detail);
+        Assert.True(restored.GetProperty("assets")[0].GetProperty("available").GetBoolean());
+        Assert.Equal(4, restored.GetProperty("capture").GetProperty("stars").GetInt32());
+        Assert.Equal(expected, await owner.GetByteArrayAsync(original));
+        Assert.False(Directory.Exists(host.Archive));
+    }
+
+    [Fact]
     public async Task Matching_stems_and_seconds_do_not_pair_two_camera_bodies()
     {
         await using var host = new LibraryHost();

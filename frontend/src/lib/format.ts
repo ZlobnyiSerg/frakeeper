@@ -8,7 +8,7 @@ const operational = new Intl.DateTimeFormat('ru-RU', { month: 'short', day: 'num
 export const number = (value: number) => decimal.format(value)
 export const batchActive = (batch: Batch) => batch.state === 'Queued' || batch.state === 'Running'
 export const modeName: Record<ImportMode, string> = { Copy: 'Копирование', Move: 'Перенос', Index: 'Индексация' }
-export const kindName: Record<MediaKind, string> = { Jpeg: 'JPEG', Raw: 'RAW', Xmp: 'XMP', Video: 'MP4' }
+export const kindName: Record<MediaKind, string> = { Jpeg: 'JPEG', Raw: 'RAW', Xmp: 'XMP', Video: 'MP4', Heif: 'HEIF' }
 export const actionName = { New: 'Новый', Duplicate: 'Повтор', Rename: 'Новое имя', Skip: 'Пропуск' }
 export const batchName: Record<Batch['state'], string> = {
   Queued: 'В очереди', Running: 'Импорт', Completed: 'Готово', Failed: 'Ошибка'
@@ -76,6 +76,7 @@ export function duration(seconds: number) {
 
 const labels: Record<string, string> = {
   temporary: 'Временный файл', empty: 'Пустой файл', unsupported: 'Неподдерживаемый формат',
+  cameraThumbnail: 'Миниатюра видео с камеры',
   unstable: 'Загрузка ещё не завершена', linked: 'Ссылка на другой путь', inaccessible: 'Нет доступа',
   invalidMedia: 'Файл не читается', undated: 'Нет даты съёмки', changed: 'Источник изменился',
   offline: 'Источник отключён', conflict: 'Имя занято', damaged: 'Повреждение файла',
@@ -92,6 +93,9 @@ const labels: Record<string, string> = {
   csrf: 'Обновите страницу для подтверждения сеанса.',
   storageError: 'Не удалось сохранить данные. Проверьте место и доступ к диску.',
   archiveOffline: 'Папка архива недоступна. Проверьте подключение носителя.',
+  objectStoreOffline: 'Хранилище S3 недоступно. Проверьте подключение и бакет.',
+  objectStoreDenied: 'Нет доступа к S3. Проверьте ключи и права на бакет.',
+  objectStoreChanged: 'Изменилось хранилище S3. Верните прежние настройки для этой партии.',
   catalogueUnavailable: 'Каталог недоступен. Проверьте журнал запуска сервера.',
   toolUnavailable: 'На сервере нет необходимой утилиты для работы с медиа.',
   metadataUnavailable: 'Не удалось прочитать метаданные.',
@@ -101,6 +105,7 @@ const labels: Record<string, string> = {
   backupMissing: 'Резервная папка не настроена.',
   invalidSelection: 'Проверьте состав подборки.',
   invalidName: 'Укажите непустое название длиной до 120 символов.',
+  invalidShare: 'Для защиты альбома нужен пароль от 8 до 512 символов.',
   modeDenied: 'Этот режим запрещён для источника.',
   tooManyFiles: 'Выберите папку с количеством файлов до 25 000.',
   nothingToUndo: 'Все изменения отменены.',

@@ -20,6 +20,8 @@ internal sealed class AlbumService(IDbContextFactory<PhotoDbContext> factory) : 
                 a.Name,
                 a.Version,
                 a.CoverId,
+                Shared = a.ShareId != null,
+                PasswordProtected = a.SharePasswordHash != null,
                 a.Items.Count,
                 Pin = a.Items.Where(i => i.CaptureId == a.CoverId).Select(i => i.AssetId).FirstOrDefault()
             })
@@ -28,7 +30,7 @@ internal sealed class AlbumService(IDbContextFactory<PhotoDbContext> factory) : 
             .Select(a => a.CoverId!.Value).Distinct().ToArray();
         var cards = await Cards.LoadAsync(db, covers, ct);
         return albums.Select(a => new AlbumResponse(a.Id, a.Name, a.Version, a.Count, a.CoverId,
-            a.Pin ?? (a.CoverId is long cover ? cards[cover].AssetId : null))).ToList();
+            a.Pin ?? (a.CoverId is long cover ? cards[cover].AssetId : null), a.Shared, a.PasswordProtected)).ToList();
     }
 
     public async Task<AlbumDetailResponse> GetAsync(long id, CancellationToken ct)
@@ -42,7 +44,7 @@ internal sealed class AlbumService(IDbContextFactory<PhotoDbContext> factory) : 
         var items = album.Items.OrderBy(item => item.Position)
             .Select(item => new AlbumItemResponse(cards[item.CaptureId], item.AssetId)).ToArray();
         var header = new AlbumResponse(album.Id, album.Name, album.Version, items.Length, album.CoverId,
-            album.CoverId is long cover ? cards[cover].AssetId : null);
+            album.CoverId is long cover ? cards[cover].AssetId : null, album.ShareId != null, album.SharePasswordHash != null);
         return new(header, items);
     }
 

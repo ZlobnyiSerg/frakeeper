@@ -6,12 +6,15 @@ using Frakeeper.Infrastructure.Storage;
 
 namespace Frakeeper.Infrastructure.Sources;
 
+internal sealed record ManagedLocation(string Path, string? ObjectStoreId);
+
 internal interface IContentIndex
 {
-    Task<IReadOnlyDictionary<string, string?>> FindAsync(string[] hashes, CancellationToken ct);
+    Task<IReadOnlyDictionary<string, ManagedLocation?>> FindAsync(string[] hashes, CancellationToken ct);
+    Task<HashSet<string>> ReservedAsync(IEnumerable<string> keys, CancellationToken ct);
 }
 
-internal sealed class SourceBrowser(StorageLayout storage, IMediaReader media, IContentIndex index,
+internal sealed class SourceBrowser(StorageLayout storage, IMediaReader media, IContentIndex index, IObjectStore objects,
     TimeProvider clock) : ISourceBrowser
 {
     private const int MaxEntries = 25000;
@@ -82,6 +85,9 @@ internal sealed class SourceBrowser(StorageLayout storage, IMediaReader media, I
             || file.Name.EndsWith(".tmp", StringComparison.OrdinalIgnoreCase))
             return candidate with { Reason = "temporary" };
         if (kind == null) return candidate with { Reason = "unsupported" };
+        // Sony stores video posters alongside the clip tree. They are not separate exposures.
+        if (kind == MediaKind.Jpeg && ("/" + path).EndsWith("/M4ROOT/THMBNL/" + file.Name, StringComparison.OrdinalIgnoreCase))
+            return candidate with { Reason = "cameraThumbnail" };
         if (file.Length == 0) return candidate with { Reason = "empty" };
         if (clock.GetUtcNow().UtcDateTime - file.LastWriteTimeUtc < TimeSpan.FromSeconds(storage.Options.StableSeconds))
             return candidate with { Reason = "unstable" };
@@ -105,13 +111,22 @@ internal sealed class SourceBrowser(StorageLayout storage, IMediaReader media, I
     {
         var known = await index.FindAsync(files.Where(x => x.Hash != null).Select(x => x.Hash!).Distinct().ToArray(), ct);
         var processed = new Dictionary<string, string?>();
-        var reserved = new HashSet<string>();
+        var families = files.GroupBy(x => Path.GetDirectoryName(x.Path) + "/" +
+            ArchiveLayout.Key(ArchiveLayout.Family(Path.GetFileName(x.Path))), StringComparer.Ordinal).ToArray();
+        // S3 keys are content hashes. Reserve logical names from SQLite in batches, without listing the bucket.
+        var reserved = objects.Id == null || mode == ImportMode.Index ? new HashSet<string>() :
+            await index.ReservedAsync(families.SelectMany(family =>
+            {
+                var day = family.FirstOrDefault(x => x.Kind is MediaKind.Jpeg or MediaKind.Raw or MediaKind.Heif
+                    && x.Facts.Captured != null)?.Facts.Captured;
+                return family.Where(x => x.Hash != null).Select(x => ArchiveLayout.Key(
+                    ArchiveLayout.Base(Path.GetFileName(x.Path), x.Facts.Captured ?? day) + "." + ArchiveLayout.Extension(x.Path)));
+            }), ct);
         var folders = new Dictionary<string, HashSet<string>>();
         var entries = new List<PlanEntry>(files.Count);
-        foreach (var family in files.GroupBy(x => Path.GetDirectoryName(x.Path) + "/" +
-                     ArchiveLayout.Key(ArchiveLayout.Family(Path.GetFileName(x.Path))), StringComparer.Ordinal))
+        foreach (var family in families)
         {
-            var mediaFiles = family.Where(f => f.Hash != null && f.Kind is MediaKind.Jpeg or MediaKind.Raw).ToList();
+            var mediaFiles = family.Where(f => f.Hash != null && f.Kind is MediaKind.Jpeg or MediaKind.Heif or MediaKind.Raw).ToList();
             var uniquePair = mediaFiles.Count > 0 && mediaFiles.GroupBy(f => f.Kind).All(g => g.Count() == 1) &&
                 mediaFiles.All(f => MediaFacts.Compatible(f.Facts, mediaFiles[0].Facts));
             var companion = uniquePair ? mediaFiles.Find(f => f.Facts.Captured != null) : null;
@@ -137,12 +152,14 @@ internal sealed class SourceBrowser(StorageLayout storage, IMediaReader media, I
                         }
                     };
 
-                if (processed.TryGetValue(hash, out var existing) || (known.TryGetValue(hash, out existing)
-                    && (mode == ImportMode.Index || existing != null &&
-                        await FileIntegrity.MatchesAsync(StorageLayout.Resolve(storage.Library, existing), hash, item.Bytes, ct))))
+                if (!processed.ContainsKey(hash) && known.TryGetValue(hash, out var location) &&
+                    (mode == ImportMode.Index || location != null && (location.ObjectStoreId is { } store
+                        ? await objects.MatchesAsync(store, hash, item.Bytes, ct)
+                        : await FileIntegrity.MatchesAsync(StorageLayout.Resolve(storage.Library, location.Path), hash, item.Bytes, ct))))
+                    processed[hash] = location?.Path;
+                if (processed.TryGetValue(hash, out var existing))
                 {
                     entries.Add(new(item, PlanAction.Duplicate, mode == ImportMode.Index ? null : existing));
-                    processed[hash] = existing;
                     if (paired && existing != null) baseName = ArchiveLayout.Stem(existing);
                     continue;
                 }
@@ -176,6 +193,7 @@ internal sealed class SourceBrowser(StorageLayout storage, IMediaReader media, I
         bool Occupied(string relative)
         {
             if (reserved.Contains(ArchiveLayout.Key(relative))) return true;
+            if (objects.Id != null) return false;
             var parent = relative[..relative.LastIndexOf('/')];
             if (!folders.TryGetValue(parent, out var names))
             {

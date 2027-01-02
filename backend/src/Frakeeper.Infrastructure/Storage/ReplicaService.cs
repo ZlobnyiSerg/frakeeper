@@ -7,13 +7,13 @@ namespace Frakeeper.Infrastructure.Storage;
 
 internal interface IReplicaService
 {
-    Task<ReplicaState> EnsureAsync(long id, string relative, string hash, long bytes, bool create, CancellationToken ct);
+    Task<ReplicaState> EnsureAsync(long id, string relative, string? store, string hash, long bytes, CancellationToken ct);
 }
 
-internal sealed class ReplicaService(StorageLayout storage, IVerifiedWriter writer, IDbContextFactory<PhotoDbContext> factory,
+internal sealed class ReplicaService(StorageLayout storage, IVerifiedWriter writer, IObjectStore objects, IDbContextFactory<PhotoDbContext> factory,
     TimeProvider clock) : IReplicaService
 {
-    public async Task<ReplicaState> EnsureAsync(long id, string relative, string hash, long bytes, bool create, CancellationToken ct)
+    public async Task<ReplicaState> EnsureAsync(long id, string relative, string? store, string hash, long bytes, CancellationToken ct)
     {
         if (storage.Backup == null) return ReplicaState.None;
         var result = ReplicaState.Offline;
@@ -23,9 +23,13 @@ internal sealed class ReplicaService(StorageLayout storage, IVerifiedWriter writ
             if (StorageLayout.Online(backup))
             {
                 var target = StorageLayout.Resolve(backup, relative);
-                var original = StorageLayout.Resolve(storage.Library, relative);
-                if (!File.Exists(target) && create && await FileIntegrity.MatchesAsync(original, hash, bytes, ct))
-                    await writer.CopyAsync(original, backup, relative, Guid.NewGuid(), hash, bytes, ct);
+                if (!File.Exists(target))
+                {
+                    await using var remote = store == null ? null : await objects.OpenAsync(store, hash, bytes, ct);
+                    var original = remote?.Name ?? StorageLayout.Resolve(storage.Library, relative);
+                    if (remote != null || await FileIntegrity.MatchesAsync(original, hash, bytes, ct))
+                        await writer.CopyAsync(original, backup, relative, Guid.NewGuid(), hash, bytes, ct);
+                }
                 result = !File.Exists(target) ? ReplicaState.Missing :
                     await FileIntegrity.MatchesAsync(target, hash, bytes, ct) ? ReplicaState.Verified : ReplicaState.Damaged;
             }

@@ -18,6 +18,10 @@ internal static class MediaProcess
         };
         start.Environment.Remove("Frakeeper__Password");
         start.Environment.Remove("Frakeeper__PasswordFile");
+        foreach (var key in start.Environment.Keys.Where(k =>
+                     k.StartsWith("Frakeeper__S3__", StringComparison.OrdinalIgnoreCase) ||
+                     k.StartsWith("AWS_", StringComparison.OrdinalIgnoreCase)).ToArray())
+            start.Environment.Remove(key);
         foreach (var arg in arguments) start.ArgumentList.Add(arg);
         using var process = new Process { StartInfo = start };
         try

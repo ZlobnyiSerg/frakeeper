@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte'
-  import { Album as AlbumIcon, ArrowLeft, ArrowRight, Images, LoaderCircle, Pencil, Pin, PinOff, Plus, Trash2, X } from '@lucide/svelte'
+  import { Album as AlbumIcon, ArrowLeft, ArrowRight, Images, LoaderCircle, Pencil, Pin, PinOff, Plus, Share2, Trash2, X } from '@lucide/svelte'
   import type { Album, AlbumDetail, AlbumEdit } from '../../lib/api/contracts'
   import { ApiError } from '../../lib/api/client'
   import { failure, shots } from '../../lib/format'
@@ -10,6 +10,7 @@
   import Modal from '../../lib/components/Modal.svelte'
   import Viewer from '../compare/Viewer.svelte'
   import Tile from '../library/Tile.svelte'
+  import Sharing from './Sharing.svelte'
   import { membership, move, pin, remove } from './membership'
 
   let { albumId }: { albumId?: number } = $props()
@@ -23,6 +24,7 @@
   let editing = $state(false)
   let name = $state('')
   let deleting = $state(false)
+  let sharing = $state(false)
   let opened = $state<number | null>(null)
   let pins = $derived(new Map(detail?.items.map(item => [item.capture.id, item.assetId])))
   let request = 0
@@ -96,7 +98,7 @@
 
   onMount(() => {
     void load()
-    return model.onRefresh(() => { if (!busy && !editing && !opened && !deleting) void load() })
+    return model.onRefresh(() => { if (!busy && !editing && !opened && !deleting && !sharing) void load() })
   })
 </script>
 
@@ -118,9 +120,10 @@
     <div class="view-head">
       <div>
         <h1>{album.name}</h1>
-        <p>{shots(detail.items.length)} · Локальный альбом</p>
+        <p>{shots(detail.items.length)} · {album.shared ? (album.passwordProtected ? 'Ссылка с паролем' : 'Доступ по ссылке') : 'Только вы'}</p>
       </div>
       <div class="actions">
+        <button class="btn primary" disabled={busy} onclick={() => sharing = true}><Share2 size={16}/>Поделиться</button>
         <a class="btn" href="#library"><Images size={17}/>К кадрам</a>
         <button class="icon" title="Переименовать" aria-label="Переименовать" disabled={busy} onclick={editName}><Pencil size={16}/></button>
         <button class="icon danger" title="Удалить альбом" aria-label="Удалить альбом" disabled={busy} onclick={() => deleting = true}><Trash2 size={16}/></button>
@@ -178,7 +181,7 @@
             {#if album.coverAssetId}<Preview assetId={album.coverAssetId}/>{:else}<AlbumIcon size={28}/>{/if}
           </div>
           <h2>{album.name}</h2>
-          <p class="muted">{shots(album.count)}</p>
+          <p class="muted">{shots(album.count)}{album.shared ? (album.passwordProtected ? ' · С паролем' : ' · По ссылке') : ''}</p>
         </a>
       {/each}
     </div>
@@ -192,6 +195,9 @@
   {/if}
 </div>
 
+{#if sharing && detail}
+  <Sharing album={detail.album} onclose={() => { sharing = false; void load() }}/>
+{/if}
 {#if editing}
   <Modal title={detail ? 'Переименовать альбом' : 'Новый альбом'} onclose={() => editing = false} blockClose={busy}>
     <form class="stack" onsubmit={submit}>

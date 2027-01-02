@@ -20,7 +20,8 @@ internal sealed class RegroupJob(IDbContextFactory<PhotoDbContext> factory) : IJ
                                   select new { a.CaptureId, a.File.Kind, m.Sharpness, m.Clipping, m.Score, m.Fingerprint }).ToListAsync(ct);
         var quality = measurements.GroupBy(m => m.CaptureId).ToDictionary(g => g.Key, g =>
         {
-            var m = g.OrderByDescending(row => row.Kind == MediaKind.Jpeg).First();
+            var m = g.OrderByDescending(row => row.Kind == MediaKind.Jpeg)
+                .ThenByDescending(row => row.Kind == MediaKind.Heif).First();
             return new Metrics(m.Sharpness, m.Clipping, m.Score, m.Fingerprint);
         });
 

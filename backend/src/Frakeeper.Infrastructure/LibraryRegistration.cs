@@ -47,7 +47,9 @@ public static class LibraryRegistration
         });
         services.AddSingleton<ICatalogueRuntime, CatalogueRuntime>();
         services.AddSingleton<IContentIndex, ContentIndex>();
+        services.AddSingleton<IObjectStore, S3ObjectStore>();
         services.AddSingleton<IAlbums, AlbumService>();
+        services.AddSingleton<IAlbumLinks, AlbumLinks>();
         services.AddSingleton<IOverview, Overview>();
         services.AddSingleton<ILibrary, Library>();
         services.AddSingleton<IReview, ReviewService>();

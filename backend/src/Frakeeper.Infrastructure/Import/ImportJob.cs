@@ -9,7 +9,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Frakeeper.Infrastructure.Import;
 
-internal sealed class ImportJob(IDbContextFactory<PhotoDbContext> factory, StorageLayout storage,
+internal sealed class ImportJob(IDbContextFactory<PhotoDbContext> factory, StorageLayout storage, IObjectStore objects,
     IVerifiedWriter writer, IReplicaService replicas, IMoveCleanup cleanup, JobQueue queue) : IJobHandler
 {
     public bool Supports(WorkKind kind) => kind == WorkKind.Import;
@@ -22,7 +22,10 @@ internal sealed class ImportJob(IDbContextFactory<PhotoDbContext> factory, Stora
         if (receipt.Batch.Mode == ImportMode.Move && !source.AllowMove) throw new LibraryError("modeDenied", 403);
         if (receipt.Hash == null || receipt.Kind == null) throw new LibraryError("invalidMedia");
         if (receipt.Batch.BackupRequired && storage.Backup == null) throw new LibraryError("backupOffline", 409);
-        if (receipt.Batch.Mode != ImportMode.Index && storage.Options.Library != null && !StorageLayout.Online(storage.Library))
+        var index = receipt.Batch.Mode == ImportMode.Index;
+        var destination = receipt.Batch.ObjectStoreId;
+        if (!index && destination != objects.Id) throw new LibraryError("objectStoreChanged", 409);
+        if (!index && destination == null && storage.Options.Library != null && !StorageLayout.Online(storage.Library))
             throw new LibraryError("archiveOffline", 409);
         if (receipt.FileId == null)
         {
@@ -30,28 +33,30 @@ internal sealed class ImportJob(IDbContextFactory<PhotoDbContext> factory, Stora
                 .Select(f => new
                 {
                     f.Bytes,
-                    Managed = f.Locations.Where(l => l.SourceId == null).Select(l => l.Path).FirstOrDefault()
+                    Managed = f.Locations.Where(l => l.SourceId == null).Select(l => new { l.Path, l.ObjectStoreId }).FirstOrDefault()
                 }).SingleOrDefaultAsync(ct);
             if (known != null && known.Bytes != receipt.Bytes) throw new LibraryError("conflict", 409);
             var filePath = StorageLayout.Resolve(source.Root, receipt.Path);
-            var index = receipt.Batch.Mode == ImportMode.Index;
-            var recovered = receipt.IntendedPath != null &&
-                await FileIntegrity.MatchesAsync(StorageLayout.Resolve(storage.Library, receipt.IntendedPath),
-                    receipt.Hash, receipt.Bytes, ct);
+            var recovered = receipt.IntendedPath != null && (destination != null
+                ? await objects.MatchesAsync(destination, receipt.Hash, receipt.Bytes, ct)
+                : await FileIntegrity.MatchesAsync(StorageLayout.Resolve(storage.Library, receipt.IntendedPath),
+                    receipt.Hash, receipt.Bytes, ct));
             if (!recovered)
             {
                 if (!StorageLayout.Online(source.Root)) throw new LibraryError("offline", 409);
                 if (!FileIntegrity.SameStamp(filePath, receipt.Bytes, receipt.Modified)) throw new LibraryError("changed", 409);
             }
 
-            var managed = known?.Managed;
+            var managed = known?.Managed?.Path;
+            var store = known?.Managed?.ObjectStoreId;
             var duplicate = index ? known != null : managed != null;
             if (index || managed != null)
             {
                 if (!await FileIntegrity.MatchesAsync(filePath, receipt.Hash, receipt.Bytes, ct))
                     throw new LibraryError("changed", 409);
-                if (managed != null && !await FileIntegrity.MatchesAsync(StorageLayout.Resolve(storage.Library, managed),
-                        receipt.Hash, receipt.Bytes, ct))
+                if (!index && managed != null && !(store != null
+                    ? await objects.MatchesAsync(store, receipt.Hash, receipt.Bytes, ct)
+                    : await FileIntegrity.MatchesAsync(StorageLayout.Resolve(storage.Library, managed), receipt.Hash, receipt.Bytes, ct)))
                     throw new LibraryError("damaged", 409);
             }
             else
@@ -62,25 +67,30 @@ internal sealed class ImportJob(IDbContextFactory<PhotoDbContext> factory, Stora
                     await db.SaveChangesAsync(ct);
                 }
                 managed = receipt.IntendedPath;
-                await writer.CopyAsync(filePath, storage.Library, managed, receipt.Nonce, receipt.Hash, receipt.Bytes, ct);
+                store = destination;
+                if (store == null)
+                    await writer.CopyAsync(filePath, storage.Library, managed, receipt.Nonce, receipt.Hash, receipt.Bytes, ct);
+                else if (!recovered)
+                    await objects.UploadAsync(store, filePath, receipt.Hash, receipt.Bytes, ct);
                 if (!recovered && !FileIntegrity.SameStamp(filePath, receipt.Bytes, receipt.Modified))
                     throw new LibraryError("changed", 409);
             }
-            await CommitAsync(db, receipt, index ? null : managed, duplicate, ct);
+            await CommitAsync(db, receipt, index ? null : managed, index ? null : store, duplicate, ct);
         }
         if (receipt.Batch.Mode == ImportMode.Index) return;
         var primary = await db.Locations.Where(x => x.FileId == receipt.FileId && x.SourceId == null)
-            .Select(x => x.Path).SingleAsync(ct);
+            .Select(x => new { x.Path, x.ObjectStoreId }).SingleAsync(ct);
         if (storage.Backup != null)
         {
-            var result = await replicas.EnsureAsync(receipt.FileId!.Value, primary, receipt.Hash, receipt.Bytes, true, ct);
+            var result = await replicas.EnsureAsync(receipt.FileId!.Value, primary.Path, primary.ObjectStoreId, receipt.Hash, receipt.Bytes, ct);
             if (result != ReplicaState.Verified)
                 throw new LibraryError(result == ReplicaState.Offline ? "backupOffline" : "damaged", 409);
         }
         if (receipt.Batch.Mode == ImportMode.Move && !receipt.Cleaned)
         {
             receipt.State = ReceiptState.Committed;
-            await cleanup.CleanAsync(receipt, primary, ct);
+            if (primary.ObjectStoreId != null) throw new LibraryError("modeDenied", 403);
+            await cleanup.CleanAsync(receipt, primary.Path, ct);
             receipt.Cleaned = true;
             await db.SaveChangesAsync(ct);
         }
@@ -101,7 +111,7 @@ internal sealed class ImportJob(IDbContextFactory<PhotoDbContext> factory, Stora
             if (prior != null) stem = ArchiveLayout.Stem(prior);
         }
         var dir = StorageLayout.Resolve(storage.Library, stem[..stem.LastIndexOf('/')]);
-        var names = Directory.Exists(dir)
+        var names = objects.Id == null && Directory.Exists(dir)
             ? Directory.EnumerateFileSystemEntries(dir).Select(x => ArchiveLayout.Key(Path.GetFileName(x))).ToHashSet()
             : new HashSet<string>();
         for (var attempt = 0; attempt < 1000; attempt++)
@@ -115,13 +125,17 @@ internal sealed class ImportJob(IDbContextFactory<PhotoDbContext> factory, Stora
         throw new LibraryError("conflict", 409);
     }
 
-    private async Task CommitAsync(PhotoDbContext db, Receipt receipt, string? managed, bool duplicate, CancellationToken ct)
+    private async Task CommitAsync(PhotoDbContext db, Receipt receipt, string? managed, string? store, bool duplicate, CancellationToken ct)
     {
         var relative = managed ?? receipt.Path;
-        var root = managed == null ? storage.Source(receipt.SourceId).Root : storage.Library;
-        var info = new FileInfo(StorageLayout.Resolve(root, relative));
-        if (!info.Exists || info.Length != receipt.Bytes) throw new LibraryError("changed", 409);
-        var stamp = info.LastWriteTimeUtc.Ticks;
+        long stamp = 0;
+        if (store == null)
+        {
+            var root = managed == null ? storage.Source(receipt.SourceId).Root : storage.Library;
+            var info = new FileInfo(StorageLayout.Resolve(root, relative));
+            if (!info.Exists || info.Length != receipt.Bytes) throw new LibraryError("changed", 409);
+            stamp = info.LastWriteTimeUtc.Ticks;
+        }
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         var file = await db.Files.Include(x => x.Locations).SingleOrDefaultAsync(x => x.Hash == receipt.Hash, ct);
         if (file == null)
@@ -146,6 +160,7 @@ internal sealed class ImportJob(IDbContextFactory<PhotoDbContext> factory, Stora
                 File = file,
                 Path = relative,
                 SourceId = sourceId,
+                ObjectStoreId = store,
                 Key = ArchiveLayout.Key(relative),
                 Modified = stamp
             });

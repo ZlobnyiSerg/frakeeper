@@ -67,7 +67,7 @@
             <dt>Наблюдение</dt>
             <dd>{#if source.watching}<Radio size={16} class="accent"/>Включено{:else}Выключено{/if}</dd>
           </div>
-          <div><dt>Режим</dt><dd>{modeName[source.mode]}</dd></div>
+          <div><dt>Режим</dt><dd>{modeName[source.mode]}{source.copyToS3 && source.mode === 'Copy' ? ' в S3' : ''}</dd></div>
           <div><dt>Последняя проверка</dt><dd>{timestamp(source.lastScanAt)}</dd></div>
         </dl>
         {#if source.issue}
@@ -94,7 +94,7 @@
           <strong>Наблюдать за всей папкой</strong>
         </label>
         <p class="muted hint">В архив попадут готовые файлы из корня и вложенных папок. При разовом импорте режим можно выбрать заново.</p>
-        <ModePicker {mode} allowMove={editing.allowMove} onchange={value => { mode = value; confirmed = false }}/>
+        <ModePicker {mode} allowMove={editing.allowMove} copyToS3={editing.copyToS3} onchange={value => { mode = value; confirmed = false }}/>
         {#if enabled && mode === 'Move'}
           <label class="notice warn">
             <input type="checkbox" bind:checked={confirmed}/>

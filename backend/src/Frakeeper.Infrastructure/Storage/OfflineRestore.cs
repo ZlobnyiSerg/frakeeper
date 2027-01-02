@@ -46,6 +46,9 @@ public static class OfflineRestore
             if (known.Length > installed.Length) await db.Database.MigrateAsync(ct);
             // Do not run any source policy on a newly mounted volume until the owner opts in again.
             await db.Watches.ExecuteUpdateAsync(update => update.SetProperty(w => w.Enabled, false), ct);
+            // An old snapshot must not re-enable a link the owner has since revoked.
+            await db.Albums.ExecuteUpdateAsync(update => update.SetProperty(a => a.ShareId, (Guid?)null)
+                .SetProperty(a => a.SharePasswordHash, (string?)null).SetProperty(a => a.ShareVideos, false), ct);
             await db.Jobs.Where(j => j.State == JobState.Running || j.State == JobState.Waiting)
                 .ExecuteUpdateAsync(update => update.SetProperty(j => j.State, JobState.Failed)
                     .SetProperty(j => j.Issue, "restorePaused").SetProperty(j => j.LeaseOwner, Guid.Empty), ct);
@@ -73,7 +76,8 @@ public static class OfflineRestore
                     var path = StorageLayout.Resolve(layout.Library, row.Path);
                     var stamp = File.GetLastWriteTimeUtc(path).Ticks;
                     await db.Locations.Where(l => l.Id == row.Id)
-                        .ExecuteUpdateAsync(update => update.SetProperty(l => l.Modified, stamp), ct);
+                        .ExecuteUpdateAsync(update => update.SetProperty(l => l.Modified, stamp)
+                            .SetProperty(l => l.ObjectStoreId, (string?)null), ct);
                     count++;
                 }
                 cursor = chunk[^1].Id;

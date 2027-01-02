@@ -16,6 +16,9 @@ public sealed class RestoreTests
         using var client = await host.SignIn();
         await client.Import("card");
         await host.IdleAsync();
+        var album = (await client.Post("albums", new { name = "Published" })).GetProperty("album");
+        var sharePath = $"albums/{album.GetProperty("id").GetInt64()}/share";
+        await client.Put(sharePath, new { version = 1, mode = "Link", includeVideos = true });
         await client.Put("sources/ftp/watch", new { mode = "Copy", enabled = true });
         using var save = await client.PostAsJsonAsync("/api/storage/snapshot", new { });
         save.EnsureSuccessStatusCode();
@@ -29,6 +32,9 @@ public sealed class RestoreTests
         await using var second = new LibraryHost();
         second.Overrides["Home"] = home;
         using var visitor = await second.SignIn();
+        var restoredAccess = await visitor.Get(sharePath);
+        Assert.Equal(JsonValueKind.Null, restoredAccess.GetProperty("url").ValueKind);
+        Assert.False(restoredAccess.GetProperty("includeVideos").GetBoolean());
         Assert.False((await visitor.Get("sources"))[0].GetProperty("watching").GetBoolean());
         var assets = (await visitor.Get("captures/1")).GetProperty("assets").EnumerateArray().ToArray();
         Assert.All(assets, asset => Assert.True(asset.GetProperty("available").GetBoolean()));

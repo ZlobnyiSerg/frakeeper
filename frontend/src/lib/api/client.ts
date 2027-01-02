@@ -1,5 +1,5 @@
 import type {
-  Album, AlbumDetail, AlbumEdit, Batch, CaptureDetail, Decision, Folder, ImportRequest,
+  Album, AlbumDetail, AlbumEdit, AlbumShare, Batch, CaptureDetail, Decision, Folder, Gallery, ImportRequest, ShareMode,
   Page, Preview, Session, Settings, Source, Stats, Verdict
 } from './contracts'
 
@@ -27,6 +27,10 @@ export function previewUrl(assetId: number) {
 
 export function originalUrl(assetId: number) {
   return `/api/media/${assetId}/original`
+}
+
+export function galleryMediaUrl(link: string, position: number, kind: 'preview' | 'video' = 'preview') {
+  return `/api/shared/${encodeURIComponent(link)}/${position}/${kind}`
 }
 
 export function pageUrl(filters: Filters) {
@@ -124,6 +128,17 @@ export class Client {
   createAlbum = (name: string) => this.request<AlbumDetail>('/albums', 'POST', { name })
   updateAlbum = (id: number, edit: AlbumEdit) => this.request<AlbumDetail>(`/albums/${id}`, 'PUT', edit)
   removeAlbum = (id: number) => this.request<void>(`/albums/${id}`, 'DELETE')
+  albumShare = (id: number) => this.request<AlbumShare>(`/albums/${id}/share`)
+  setAlbumShare = (id: number, version: number, mode: ShareMode, includeVideos: boolean, password?: string) =>
+    this.request<AlbumShare>(`/albums/${id}/share`, 'PUT', { version, mode, includeVideos, password })
+
+  async gallery(link: string) {
+    const gallery = await this.request<Gallery>(`/shared/${encodeURIComponent(link)}`)
+    this.#csrfToken = gallery.csrfToken ?? ''
+    return gallery
+  }
+  unlock = (link: string, password: string) =>
+    this.request<void>(`/shared/${encodeURIComponent(link)}/unlock`, 'POST', { password })
 
   stats = () => this.request<Stats>('/stats')
   verify = () => this.request<void>('/storage/verify', 'POST', {})

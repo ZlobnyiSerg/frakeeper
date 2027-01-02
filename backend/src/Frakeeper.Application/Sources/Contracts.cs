@@ -4,7 +4,7 @@ namespace Frakeeper.Application.Sources;
 
 /// <summary>A configured source without exposing its filesystem root.</summary>
 public sealed record SourceResponse(string Id, string Name, bool Online, bool Watching, ImportMode Mode,
-    bool AllowMove, DateTimeOffset? LastScanAt, string? Issue);
+    bool AllowMove, DateTimeOffset? LastScanAt, string? Issue, bool CopyToS3);
 
 /// <summary>Browsable direct children of an allowed directory.</summary>
 public sealed record FolderResponse(string Path, IReadOnlyList<string> Folders);

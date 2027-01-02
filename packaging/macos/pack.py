@@ -9,6 +9,7 @@ from pathlib import Path, PurePosixPath
 import struct
 import subprocess
 import tarfile
+import tempfile
 
 EXIF = (
     "https://downloads.sourceforge.net/project/exiftool/Image-ExifTool-13.71.tar.gz",
@@ -16,20 +17,32 @@ EXIF = (
 )
 FFMPEG = (
     "https://github.com/binmgr/ffmpeg/releases/download/v9.1/ffmpeg-darwin-arm64.tar.gz",
+    # The v9.1 asset was rebuilt on 2027-01-01. Keep the previous verified cache usable.
+    "66d6afb96fcced3c01dc7d67787d19601ad5c45a5a321404a5c6daaaf889d148",
     "998769eea460fd501057f0fd6f70121b0e8b3a8af81645d5cc0d44b30af2d9a1",
 )
 ROOT = Path(__file__).resolve().parent
 NAME = "Frakeeper"
 
 
-def fetch(bundle: tuple[str, str], cache: Path) -> Path:
-    url, expected = bundle
+def fetch(bundle: tuple[str, ...], cache: Path) -> Path:
+    url, *expected = bundle
     path = cache / url.rsplit("/", 1)[1]
-    if not path.exists():
-        subprocess.run(["curl", "-fsSL", "--proto", "=https", "--proto-redir", "=https",
-                        "--max-time", "180", "--output", str(path), url], check=True)
-    if hashlib.sha256(path.read_bytes()).hexdigest() != expected:
-        raise ValueError(f"Unexpected digest of {path.name}")
+
+    def verify(candidate: Path) -> None:
+        with candidate.open("rb") as stream:
+            if hashlib.file_digest(stream, "sha256").hexdigest() not in expected:
+                raise ValueError(f"Unexpected digest of {path.name}")
+
+    if path.exists():
+        verify(path)
+    else:
+        with tempfile.TemporaryDirectory(dir=cache) as folder:
+            partial = Path(folder) / path.name
+            subprocess.run(["curl", "-fsSL", "--proto", "=https", "--proto-redir", "=https",
+                            "--max-time", "180", "--output", str(partial), url], check=True)
+            verify(partial)
+            partial.replace(path)
     return path
 
 

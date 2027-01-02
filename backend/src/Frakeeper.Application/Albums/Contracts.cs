@@ -1,7 +1,8 @@
 namespace Frakeeper.Application.Albums;
 
-/// <summary>A private album and its resolved cover.</summary>
-public sealed record AlbumResponse(long Id, string Name, long Version, int Count, long? CoverId, long? CoverAssetId);
+/// <summary>Owner view of an album, its resolved cover and guest access state.</summary>
+public sealed record AlbumResponse(long Id, string Name, long Version, int Count, long? CoverId, long? CoverAssetId,
+    bool Shared = false, bool PasswordProtected = false);
 
 /// <summary>One shot at its album position with a live or pinned display version.</summary>
 public sealed record AlbumItemResponse(Review.CaptureResponse Capture, long? AssetId);

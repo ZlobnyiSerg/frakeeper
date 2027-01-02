@@ -49,6 +49,10 @@ Thumbs.db
 *.XMP
 *.heic
 *.HEIC
+*.heif
+*.HEIF
+*.hif
+*.HIF
 **/owner-password.txt
 **/private-manifest.json
 **/Frakeeper.local.json

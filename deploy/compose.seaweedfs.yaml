@@ -1,0 +1,18 @@
+services:
+  seaweedfs:
+    image: docker.io/chrislusf/seaweedfs:4.60
+    command: ["mini", "-dir=/data", "-ip.bind=0.0.0.0", "-admin.allowInsecureBind=false", "-webdav.allowInsecureBind=false"]
+    env_file:
+      - ./.private/objects.env
+    volumes:
+      - objects:/data
+    networks: [objects]
+  archive:
+    depends_on: [seaweedfs]
+    networks: [default, objects]
+networks:
+  default:
+  objects:
+    internal: true
+volumes:
+  objects:

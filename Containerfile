@@ -25,7 +25,7 @@ RUN dotnet publish backend/src/Frakeeper.Api -c Release -a "$TARGETARCH" --no-se
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0-noble AS runtime
 RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-    libvips42t64 libimage-exiftool-perl ffmpeg && \
+    libvips42t64 libheif-plugin-libde265 libimage-exiftool-perl ffmpeg && \
     rm -rf /var/lib/apt/lists/* && \
     install -d -o app -g app -m 0700 /state /cache /library /sources/ftp /sources/card
 WORKDIR /app

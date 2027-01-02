@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { AlbumEdit, Capture, PlanItem } from '../src/lib/api/contracts'
-import { capturedAt, dayLabel, duration, shots } from '../src/lib/format'
+import { capturedAt, dayLabel, duration, kindName, label, shots } from '../src/lib/format'
 import { route } from '../src/lib/routes'
 import { append, move, pin, remove } from '../src/features/albums/membership'
 import { manualMode, matches, summarize } from '../src/features/import/plan'
@@ -8,6 +8,11 @@ import { toggle } from '../src/features/library/selection'
 import { pageThrough } from '../src/features/library/pages'
 
 describe('capture and import summaries', () => {
+  it('distinguishes HEIF originals from skipped camera video thumbnails', () => {
+    expect(kindName.Heif).toBe('HEIF')
+    expect(label('cameraThumbnail')).toBe('Миниатюра видео с камеры')
+  })
+
   it('keeps the original calendar day across midnight and preserves the camera offset', () => {
     expect(capturedAt('2023-08-12T00:01:07.250', '+03:00')).toBe('12 августа 2023 · 00:01:07 · UTC+03:00')
     expect(dayLabel(null)).toBe('Без даты')
