@@ -21,7 +21,7 @@ Send a JPEG from the camera while you are still out shooting. Give it four stars
 
 | **01 · Receive** | **02 · Review** | **03 · Deliver** |
 | --- | --- | --- |
-| Accept passive FTP uploads, watch an incoming folder or preview a card import. See duplicates and naming conflicts before copying. | Compare two frames at the same zoom. Check sharpness and clipping, protect exposure brackets and override any suggestion. | Order the photos, choose a cover and pin the version you want people to see. Send one link per album and revoke it at any time. |
+| Receive files over FTP or check a card for duplicates before copying. | Compare frames at the same zoom and pick the sharpest shot. | Choose a cover, pin your edits and share a link you can revoke. |
 
 ### Built around the original files
 
@@ -82,12 +82,12 @@ On a Sony α7C II, [register the server](https://helpguide.sony.net/di/ftp_2360/
 
 ## Storage options
 
-| Deployment | Original files | How to start |
-| --- | --- | --- |
-| **Gallery kit** | Private S3 objects on a persistent SeaweedFS volume | `./deploy/gallery.sh` |
-| **External S3** | A private bucket in Yandex Object Storage or a compatible service | Point `FRAKEEPER_S3_CONFIG` at a private environment file |
-| **Local disk** | Date-based folders under `/library/Originals` | [Standalone Compose](#start-with-docker-compose) or the [native Mac package](packaging/macos/README.md) |
-| **Index in place** | Existing external files stay where they are | Choose Index for a source in the app |
+| Setup | Where your originals live |
+| --- | --- |
+| [Gallery kit](#quick-start) | In a private S3 bucket on a persistent SeaweedFS volume. |
+| [External S3](#connect-an-external-bucket) | In your own bucket on Yandex Object Storage or another compatible service. |
+| Local disk | In folders by capture date with [standalone Compose](#start-with-docker-compose) or the [native Mac package](packaging/macos/README.md). |
+| Index in place | In their existing folders. Choose **Index** when adding a source. |
 
 ### Connect an external bucket
 
